@@ -1,6 +1,6 @@
 import pytest
 
-from containertldr.prompt import FORCED_VERDICT, build_messages, clean_reply
+from containertldr.prompt import FORCED_VERDICT, build_messages, clean_reply, verdict_of
 
 EXPECTED_USER = """\
 App: papra
@@ -99,3 +99,11 @@ def test_strips_thinking_and_preamble():
 
 def test_passes_through_replies_in_another_format():
     assert clean_reply("  The update fixes a crash on startup.  ") == "The update fixes a crash on startup."
+
+
+def test_verdict_for_the_status_page():
+    assert verdict_of(clean_reply(PAPRA_REPLY)) == "review"  # forced, since a breaking change is listed
+    assert verdict_of("**Breaking / action needed:** None mentioned\n**Verdict:** Safe to update") == "safe"
+    assert verdict_of("Verdict: review before updating") == "review"
+    assert verdict_of("No detailed release notes for this change, see the link above.") is None
+    assert verdict_of("**Verdict:** Depends on your setup") is None

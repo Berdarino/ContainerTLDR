@@ -4,7 +4,8 @@ import logging
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -24,6 +25,7 @@ from ..config import Config, ConfigError, load, read_fixes, read_settings, write
 from ..discovery import Docker, ImageGroup
 from ..heartbeat import overdue
 from ..pipeline import CHECKING, Checker
+from ..prompt import verdict_of
 from ..registry import ImageRef, parse_ref
 from ..resolve import GUESSES, Upstream, image_key, load_mappings, resolve
 from ..state import Entry, State, state_key
@@ -81,7 +83,10 @@ def create_app(
     """
     templates = Jinja2Templates(HERE / "templates", context_processors=[page_context])
     templates.env.filters["local"] = _local
+    templates.env.filters["relative"] = _relative
     templates.env.filters["markdown"] = markdown
+    templates.env.filters["verdict"] = verdict_of
+    templates.env.globals["version"] = version("containertldr")
     mappings = load_mappings()
     clients: dict[str, Docker] = {}  # by Docker host, so a client is kept until the host is changed
 
@@ -289,6 +294,22 @@ def _row(group: ImageGroup, mappings: dict[str, dict], fixes: dict[str, dict], e
 
 def _local(iso: str, tz: str) -> str:
     return datetime.fromisoformat(iso).astimezone(ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M")
+
+
+def _relative(iso: str, now: datetime | None = None) -> str:
+    """Roughly how long ago or from now, for next to a date: "3 minutes ago", "in 21 hours"."""
+    seconds = (datetime.fromisoformat(iso) - (now or datetime.now(UTC))).total_seconds()
+    minutes = round(abs(seconds) / 60)
+    if minutes == 0:
+        return "just now"
+    if minutes < 60:
+        amount, unit = minutes, "minute"
+    elif minutes < 36 * 60:
+        amount, unit = round(minutes / 60), "hour"
+    else:
+        amount, unit = round(minutes / (24 * 60)), "day"
+    span = f"{amount} {unit}{'' if amount == 1 else 's'}"
+    return f"in {span}" if seconds > 0 else f"{span} ago"
 
 
 def _read_json(path: Path) -> dict | None:

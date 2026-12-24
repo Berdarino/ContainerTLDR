@@ -62,3 +62,10 @@ def clean_reply(reply: str) -> str:
     if verdict[1].strip(" *_\"'").lower().startswith("review"):
         return text
     return text[: verdict.start()] + FORCED_VERDICT + text[verdict.end() :]
+
+
+def verdict_of(summary: str) -> str | None:
+    """The summary's Verdict line as "safe" or "review". None without one: no model, or no usable notes."""
+    found = _VERDICT.search(summary)
+    said = found[1].strip(" *_\"'").lower() if found else ""
+    return "safe" if said.startswith("safe") else "review" if said.startswith("review") else None

@@ -99,6 +99,7 @@ def test_pending_updates_newest_first(tmp_path):
     assert f'<a href="{release}">⬆️ radarr: 6.4.4 → 6.4.5</a>' in page
     assert "redis" not in page
     assert page.count(FOOTER) == 2 and page.count("<strong>Verdict:</strong> Safe to update") == 2
+    assert page.count('<span class="pill ok">Safe to update</span>') == 2  # the verdict at a glance
 
 
 def test_summaries_are_shown_as_text(tmp_path):
@@ -107,6 +108,15 @@ def test_summaries_are_shown_as_text(tmp_path):
     page = client(tmp_path).get("/").text
     assert "<script>" not in page and "<img" not in page
     assert "<strong>Highlights:</strong> &lt;script&gt;" in page
+
+
+def test_relative_times():
+    now = datetime(2026, 10, 21, 4, 33, tzinfo=UTC)
+    assert web._relative("2026-10-21T04:33:20+00:00", now) == "just now"
+    assert web._relative("2026-10-21T04:32:00+00:00", now) == "1 minute ago"
+    assert web._relative("2026-10-21T04:30:00+00:00", now) == "3 minutes ago"
+    assert web._relative("2026-10-22T04:30:00+01:00", now) == "in 23 hours"  # 03:30 UTC
+    assert web._relative("2026-10-18T04:33:00+00:00", now) == "3 days ago"
 
 
 def test_markdown_in_summaries():
@@ -330,7 +340,8 @@ def test_with_a_password_every_page_needs_a_login(tmp_path):
         response = c.get(path, follow_redirects=False)
         assert (response.status_code, response.headers["location"]) == (303, "/login")
     assert c.get("/static/style.css").status_code == 200
-    assert "Log out" not in c.get("/login").text
+    login = c.get("/login").text
+    assert "Log out" not in login and 'href="/containers"' not in login  # every link would lead back here
 
 
 def test_login_and_logout(tmp_path):

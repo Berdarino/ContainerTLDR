@@ -4,26 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} - ContainerTLDR</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   {% block head %}{% endblock %}
 </head>
 <body>
-  <header>
-    <strong>ContainerTLDR</strong>
-    <nav>
-      <a href="/">Status</a>
-      <a href="/containers">Containers</a>
-      <a href="/settings">Settings</a>
-    </nav>
-    {% if logged_in %}
-    <form method="post" action="/logout" class="logout">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button>Log out</button>
-    </form>
-    {% endif %}
+  {% set here = request.url.path %}
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect width="24" height="24" rx="6" fill="currentColor"/><path d="M12 17.5V7m-4.5 4.5L12 7l4.5 4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        ContainerTLDR
+      </a>
+      {# Not on the login page, where every link would lead back to it #}
+      {% if logged_in is not defined or logged_in %}
+      <nav>
+        <a href="/"{% if here == "/" %} aria-current="page"{% endif %}>Status</a>
+        <a href="/containers"{% if here.startswith("/containers") %} aria-current="page"{% endif %}>Containers</a>
+        <a href="/settings"{% if here.startswith("/settings") %} aria-current="page"{% endif %}>Settings</a>
+      </nav>
+      {% endif %}
+      {% if logged_in %}
+      <form method="post" action="/logout" class="logout">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="quiet">Log out</button>
+      </form>
+      {% endif %}
+    </div>
   </header>
-  <main>
+  <main class="wrap">
 {% block main %}{% endblock %}
   </main>
+  <footer class="wrap muted">ContainerTLDR {{ version }}</footer>
 </body>
 </html>

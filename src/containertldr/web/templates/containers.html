@@ -14,8 +14,17 @@
   "image source label": "guessed from the image's source label",
   "ghcr path": "guessed from the ghcr.io path",
 } %}
-<div class="scroll">
-<table>
+{% if rows %}
+{% set waiting = rows | selectattr("entry") | selectattr("entry.message") | list | length %}
+{% set to_fix = rows | selectattr("needs_fix") | list | length %}
+<p class="tally">
+  <span class="pill">{{ rows | length }} image{{ "s" if rows | length != 1 }}</span>
+  {% if waiting %}<span class="pill info">{{ waiting }} update{{ "s" if waiting != 1 }} waiting</span>{% endif %}
+  {% if to_fix %}<span class="pill warn">{{ to_fix }} may need a label</span>{% endif %}
+</p>
+{% endif %}
+<div class="card scroll">
+<table class="list">
   <thead>
     <tr><th>Containers</th><th>Image</th><th>Release notes</th><th>Version</th><th>Newer image</th></tr>
   </thead>
@@ -24,13 +33,13 @@
     {% set u = row.upstream %}
     <tr{% if row.needs_fix %} class="fix"{% endif %}>
       <td>
-        {{ row.group.containers | join(", ") }}
+        <span class="name">{{ row.group.containers | join(", ") }}</span>
         {% if row.group.stacks %}<div class="muted">{{ row.group.stacks | join(", ") }}</div>{% endif %}
         {% for key, value in row.group.labels | dictsort %}
-        <div><code>{{ key }}={{ value }}</code></div>
+        <div class="label"><code>{{ key }}={{ value }}</code></div>
         {% endfor %}
       </td>
-      <td>
+      <td class="image">
         {# escaped first, then a line may break after each slash rather than in the middle of a name #}
         <code>{{ row.group.ref | replace("/", "/<wbr>" | safe) }}</code>
         {% if logged_in %}<div><a href="/containers/{{ row.key }}">Change how it's read</a></div>{% endif %}
@@ -60,8 +69,8 @@
         {% endif %}
       </td>
       {% endif %}
-      <td>
-        {% if row.entry and row.entry.message %}<a href="/">Update waiting</a>{% elif row.entry %}Yes{% endif %}
+      <td class="newer">
+        {% if row.entry and row.entry.message %}<a href="/">Update waiting</a>{% elif row.entry %}<span>Yes</span>{% endif %}
       </td>
     </tr>
     {% else %}

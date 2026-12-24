@@ -2,18 +2,27 @@
 {% block title %}Status{% endblock %}
 {% block main %}
 <h2>Checks</h2>
-<dl>
+<dl class="stats">
+  <div class="stat wide">
+    <dt>Last check</dt>
+    {% if last %}
+    <dd>{{ last.finished | local(tz) }}</dd>
+    <dd class="muted">{{ last.finished | relative }}</dd>
+    {% else %}
+    <dd>None has finished yet</dd>
+    {% endif %}
+  </div>
+  <div class="stat wide">
+    <dt>Next check</dt>
+    <dd>{{ heartbeat.next_check | local(tz) if heartbeat else "Not scheduled yet" }}</dd>
+    <dd class="muted">{% if heartbeat %}{{ heartbeat.next_check | relative }} · {% endif %}<code>{{ schedule }}</code>, {{ tz }}</dd>
+  </div>
   {% if last %}
-  <dt>Last check</dt><dd>{{ last.finished | local(tz) }}</dd>
-  <dt>Updates</dt><dd>{{ last.updates }}</dd>
-  <dt>Rebuilds</dt><dd>{{ last.rebuilds }}</dd>
-  <dt>Baselined</dt><dd>{{ last.baselined }}</dd>
-  <dt>Errors</dt><dd>{{ last.errors | length }}</dd>
-  {% else %}
-  <dt>Last check</dt><dd>None has finished yet</dd>
+  <div class="stat"><dt>Updates</dt><dd>{{ last.updates }}</dd></div>
+  <div class="stat"><dt>Rebuilds</dt><dd>{{ last.rebuilds }}</dd></div>
+  <div class="stat"><dt>Baselined</dt><dd>{{ last.baselined }}</dd></div>
+  <div class="stat{{ ' bad' if last.errors }}"><dt>Errors</dt><dd>{{ last.errors | length }}</dd></div>
   {% endif %}
-  <dt>Next check</dt><dd>{{ heartbeat.next_check | local(tz) if heartbeat else "Not scheduled yet" }}</dd>
-  <dt>Schedule</dt><dd><code>{{ schedule }}</code>, {{ tz }}</dd>
 </dl>
 {% if last and last.errors %}
 <ul class="errors">
@@ -23,17 +32,23 @@
 </ul>
 {% endif %}
 
-<h2>Waiting to be deployed</h2>
+<h2>Waiting to be deployed{% if pending %} <span class="count">{{ pending | length }}</span>{% endif %}</h2>
 {% for entry in pending %}
-<article>
-  <h3>{% if entry.message.link %}<a href="{{ entry.message.link }}">{{ entry.message.title }}</a>{% else %}{{ entry.message.title }}{% endif %}</h3>
-  <p class="muted">{{ entry.message.footer }}</p>
+{% set message = entry.message %}
+{% set verdict = message.summary | verdict %}
+<article class="card update">
+  <div class="title-row">
+    <h3>{% if message.link %}<a href="{{ message.link }}">{{ message.title }}</a>{% else %}{{ message.title }}{% endif %}</h3>
+    {% if verdict == "safe" %}<span class="pill ok">Safe to update</span>
+    {% elif verdict == "review" %}<span class="pill warn">Review before updating</span>{% endif %}
+  </div>
+  <p class="muted">{{ message.footer }}</p>
   <details>
     <summary>Summary</summary>
-    <div class="summary">{{ entry.message.summary | markdown }}</div>
+    <div class="summary">{{ message.summary | markdown }}</div>
   </details>
 </article>
 {% else %}
-<p class="muted">Nothing. A reported update shows here until its container runs the new image.</p>
+<p class="empty muted">Nothing. A reported update shows here until its container runs the new image.</p>
 {% endfor %}
 {% endblock %}

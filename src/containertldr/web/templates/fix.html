@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ key }}{% endblock %}
 {% block main %}
+<a class="back" href="/containers">← Containers</a>
 <h2><code>{{ key }}</code></h2>
 {% if error %}
 <p class="errors">{{ error }}</p>
@@ -23,7 +24,7 @@ would do anyway, shown greyed out.</p>
 {% endif %}
 <form method="post" action="/containers/{{ key }}">
   <input type="hidden" name="csrf" value="{{ csrf }}">
-  <div class="scroll">
+  <section class="card group">
   <table class="settings">
     {% for name, help in fields.items() %}
     <tr>
@@ -49,24 +50,25 @@ would do anyway, shown greyed out.</p>
     </tr>
     {% endfor %}
   </table>
-  </div>
-  <p>
-    <button>Save</button>
+  </section>
+  <div class="actions">
+    <button class="primary">Save</button>
     {% if fix and not problems %}<button name="remove" value="1">Remove the fix</button>{% endif %}
-  </p>
+  </div>
 </form>
 {% if groups %}
-<h3>Test summary</h3>
-<p class="muted">Sends a [TEST] summary of the last few releases to your notification targets, read the way the saved
-fix says, so save first. With a model this can take a minute or two.</p>
-<form method="post" action="/settings/test" class="tests">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="test" value="summary">
-  {% for group in groups %}{% for container in group.containers %}
-  <button name="container" value="{{ container }}">{{ container }}</button>
-  {% endfor %}{% endfor %}
-</form>
+<section class="card group">
+  <h3>Test summary</h3>
+  <p class="muted">Sends a [TEST] summary of the last few releases to your notification targets, read the way the
+  saved fix says, so save first. With a model this can take a minute or two.</p>
+  <form method="post" action="/settings/test" class="tests">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="test" value="summary">
+    {% for group in groups %}{% for container in group.containers %}
+    <button name="container" value="{{ container }}">{{ container }}</button>
+    {% endfor %}{% endfor %}
+  </form>
+</section>
 {% endif %}
 {% endif %}
-<p><a href="/containers">Back to the containers</a></p>
 {% endblock %}
