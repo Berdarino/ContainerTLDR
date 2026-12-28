@@ -493,6 +493,16 @@ summary:focus-visible {
   gap: 0.25rem 0.75rem;
 }
 
+.title-row h2 {
+  margin-top: 0;
+}
+
+/* As high as the button it replaces, so nothing moves when a check starts */
+.title-row > p {
+  margin: 0;
+  padding: 0.45rem 0;
+}
+
 .title-row h3 {
   font-size: 1.02rem;
 }

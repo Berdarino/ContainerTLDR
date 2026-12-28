@@ -1,6 +1,7 @@
 import json
 import os
 import socket
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -129,14 +130,25 @@ def test_dry_run_keeps_no_last_run(env):
     assert not (env / "data" / "last_run.json").exists()
 
 
-def test_schedule_writes_the_heartbeat_before_waiting(monkeypatch, env):
-    def stop(seconds):
+class Asked(threading.Event):
+    """Runs nap instead of waiting to be asked for a check."""
+
+    def __init__(self, nap):
+        super().__init__()
+        self.nap = nap
+
+    def wait(self, timeout=None):
+        self.nap()
+        return self.is_set()
+
+
+def test_schedule_writes_the_heartbeat_before_waiting(env):
+    def stop():
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli.time, "sleep", stop)
     config = Config(notify_urls=["x"], data_dir=env)
     with pytest.raises(KeyboardInterrupt):
-        cli.follow_schedule(config, dry_run=False)
+        cli.follow_schedule(config, dry_run=False, asked=Asked(stop))
     due = datetime.fromisoformat(json.loads((env / "heartbeat.json").read_text())["next_check"])
     assert datetime.now(UTC) < due <= datetime.now(UTC) + timedelta(days=1)
     assert cli.healthcheck(env) == 0
@@ -154,19 +166,18 @@ def test_saved_settings_are_read_at_startup(monkeypatch, env):
     assert FakeChecker.config.llm_model == "llama3.2"
 
 
-def test_a_schedule_saved_while_waiting_moves_the_next_check(monkeypatch, env):
+def test_a_schedule_saved_while_waiting_moves_the_next_check(env):
     naps = []
 
-    def nap(seconds):
-        naps.append(seconds)
+    def nap():
+        naps.append(1)
         if len(naps) == 2:
             raise KeyboardInterrupt
         save(env / "data", schedule="*/5 * * * *")
 
-    monkeypatch.setattr(cli.time, "sleep", nap)
     (env / "data").mkdir()
     with pytest.raises(KeyboardInterrupt):
-        cli.follow_schedule(load(os.environ), dry_run=False)
+        cli.follow_schedule(load(os.environ), dry_run=False, asked=Asked(nap))
     due = datetime.fromisoformat(json.loads((env / "data" / "heartbeat.json").read_text())["next_check"])
     assert due <= datetime.now(UTC) + timedelta(minutes=5)
     assert FakeChecker.calls == []  # a new schedule isn't a reason to check straight away
@@ -182,7 +193,31 @@ def test_saved_settings_reach_the_next_check(monkeypatch, env):
 
     monkeypatch.setattr(cli, "check", check)
     with pytest.raises(KeyboardInterrupt, match="llama3.2"):
-        cli.follow_schedule(config, dry_run=False)
+        cli.follow_schedule(config, dry_run=False, asked=threading.Event())
+
+
+def test_asking_for_a_check_runs_one_right_away(monkeypatch, env):
+    (env / "data").mkdir()
+    naps, checks = [], []
+
+    def nap():
+        naps.append(1)
+        if len(naps) == 2:
+            raise KeyboardInterrupt
+        save(env / "data", llm_model="llama3.2")  # saved just before asking, so the check should use it
+        asked.set()
+
+    def check(config, dry_run):
+        checks.append((config.llm_model, asked.is_set()))  # still set, so the web UI shows that it's running
+
+    asked = Asked(nap)
+    monkeypatch.setattr(cli, "check", check)
+    with pytest.raises(KeyboardInterrupt):
+        cli.follow_schedule(load(os.environ), dry_run=False, asked=asked)
+    assert checks == [("llama3.2", True)]
+    assert not asked.is_set()  # done, and waiting for the schedule again
+    due = datetime.fromisoformat(json.loads((env / "data" / "heartbeat.json").read_text())["next_check"])
+    assert due > datetime.now(UTC)
 
 
 def test_broken_saved_settings_keep_the_ones_in_use(env, caplog):
@@ -194,8 +229,8 @@ def test_broken_saved_settings_keep_the_ones_in_use(env, caplog):
 
 def test_the_web_ui_only_runs_on_a_schedule_with_a_port(monkeypatch):
     started = []
-    monkeypatch.setattr(cli, "start_web", lambda config, dry_run: started.append(config.web_port))
-    monkeypatch.setattr(cli, "follow_schedule", lambda config, dry_run: None)
+    monkeypatch.setattr(cli, "start_web", lambda config, dry_run, asked: started.append(config.web_port))
+    monkeypatch.setattr(cli, "follow_schedule", lambda config, dry_run, asked: None)
     monkeypatch.setattr(cli.signal, "signal", lambda *args: None)
     cli.main([])
     monkeypatch.setenv("CTLDR_WEB_PORT", "8080")

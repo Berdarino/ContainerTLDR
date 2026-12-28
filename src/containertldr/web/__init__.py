@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -79,11 +80,14 @@ def create_app(
     docker: Callable[[str], Docker] = Docker,
     env: Mapping[str, str] = os.environ,
     dry_run: bool = False,
+    asked: threading.Event | None = None,
 ) -> Starlette:
     """The web UI. It reads what the scheduled checks leave in the data dir, so a page never waits for a check.
 
     config is what the process started with. Pages go by the settings in use now, which can have been saved since.
+    Setting asked makes the schedule check right away. It stays set until that check is done.
     """
+    asked = asked or threading.Event()
     templates = Jinja2Templates(HERE / "templates", context_processors=[page_context])
     templates.env.filters["local"] = _local
     templates.env.filters["relative"] = _relative
@@ -106,6 +110,9 @@ def create_app(
             clients[host] = docker(host)
         return clients[host]
 
+    def checking() -> bool:
+        return asked.is_set() or CHECKING.locked()  # the lock alone misses the moment before the check starts
+
     def health(request: Request) -> Response:
         """For uptime monitors: 503 when the scheduled check is overdue. Open without a login, and says no more."""
         problem = overdue(config.data_dir)
@@ -120,8 +127,17 @@ def create_app(
             "schedule": in_use.schedule,
             "tz": in_use.tz,
             "pending": sorted((e for e in entries if e.message), key=lambda e: e.at, reverse=True),
+            "checking": checking(),
         }
         return templates.TemplateResponse(request, "status.html", context)
+
+    async def check_now(request: Request) -> Response:
+        if request.method == "GET":  # the page to wait on, which leads back to the status page
+            return templates.TemplateResponse(request, "check.html") if checking() else RedirectResponse("/", 303)
+        await posted(request)
+        asked.set()
+        log.info("check asked for in the web UI")
+        return RedirectResponse("/check", status_code=303)
 
     def history(request: Request) -> Response:
         deployed = State.load(config.data_dir / "state.json", readonly=True).history
@@ -283,6 +299,7 @@ def create_app(
     if not config.web_password:
         return Starlette(routes=routes)
     routes += [
+        Route("/check", check_now, methods=["GET", "POST"]),
         Route("/settings/test", testing, methods=["GET", "POST"]),
         Route("/containers/{image:path}", image_fix, methods=["GET", "POST"]),
         Route("/login", login, methods=["GET", "POST"]),

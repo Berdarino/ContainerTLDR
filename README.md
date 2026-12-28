@@ -37,8 +37,9 @@ An optional [web UI](#web-ui) keeps the summaries of the updates you haven't dep
 
 ## How it works
 
-1. On a schedule (04:30 by default) it lists your running containers through the Docker API. A
-   [webhook](#webhooks) from Diun, What's Up Docker or Dockhand can also ask it to check one image right away.
+1. On a schedule (04:30 by default) it lists your running containers through the Docker API. The
+   [web UI](#web-ui) has a button to check right away, and a [webhook](#webhooks) from Diun, What's Up Docker or
+   Dockhand can ask for a check of one image.
 2. For each image it asks the registry for the tag's current digest. That's a HEAD request, which doesn't count
    against Docker Hub's pull limit.
 3. When the digest has changed, it reads the app version from the running image and the new one (the
@@ -177,7 +178,8 @@ Set `CTLDR_WEB_PORT` and publish that port (see the commented lines in the examp
 UI:
 
 - Status: when the last check ran, what it found and its errors, when the next one is due, and the updates that
-  were reported but aren't deployed yet, with their summaries.
+  were reported but aren't deployed yet, with their summaries. "Check now" runs the same check as the schedule
+  without waiting for it, and what it finds is sent as usual. The button is only there with `CTLDR_WEB_PASSWORD`.
 - History: the updates you've deployed since, with their summaries, for when something broke after one. The last 100
   are kept.
 - Containers: how the next check will read each running image: where its release notes come from and how that was

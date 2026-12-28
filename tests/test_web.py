@@ -16,7 +16,7 @@ from containertldr import web
 from containertldr.__main__ import write_heartbeat, write_last_run
 from containertldr.config import Config, load, read_fixes, read_settings
 from containertldr.discovery import ImageGroup, LocalImage
-from containertldr.pipeline import RunResult
+from containertldr.pipeline import CHECKING, RunResult
 from containertldr.registry import parse_ref
 from containertldr.state import Entry, State, state_key, tag_key
 from containertldr.web import create_app
@@ -108,6 +108,42 @@ def test_summaries_are_shown_as_text(tmp_path):
     page = client(tmp_path).get("/").text
     assert "<script>" not in page and page.count("<img") == 1  # the logo
     assert "<strong>Highlights:</strong> &lt;script&gt;" in page and "&lt;img src=x" in page
+
+
+def test_checking_now(tmp_path):
+    asked = threading.Event()
+    config = Config(notify_urls=["x"], data_dir=tmp_path, web_password=PASSWORD)
+    c = TestClient(create_app(config, lambda host: FakeDocker([]), {}, asked=asked))
+    c.post("/login", data={"csrf": csrf(c.get("/login")), "password": PASSWORD})
+    page = c.get("/")
+    assert "Check now</button>" in page.text
+    assert c.get("/check", follow_redirects=False).headers["location"] == "/"  # nothing to wait for
+    assert c.post("/check").status_code == 403 and not asked.is_set()  # no token
+
+    response = c.post("/check", data={"csrf": csrf(page)}, follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/check")
+    assert asked.is_set()
+    assert "A check is running." in c.get("/check").text
+    page = c.get("/").text
+    assert "Checking now" in page and "Check now</button>" not in page
+
+    asked.clear()  # as the schedule does when the check is done
+    assert c.get("/check", follow_redirects=False).headers["location"] == "/"
+
+
+def test_a_check_that_was_not_asked_for_shows_too(tmp_path):
+    c = client(tmp_path)
+    assert "Checking now" not in c.get("/").text
+    with CHECKING:
+        assert "Checking now" in c.get("/").text
+
+
+def test_checking_now_needs_a_password(tmp_path):
+    c = client(tmp_path)
+    assert "Check now" not in c.get("/").text
+    assert c.post("/check").status_code == 404
+    response = client(tmp_path, web_password=PASSWORD).post("/check", follow_redirects=False)
+    assert (response.status_code, response.headers["location"]) == (303, "/login")
 
 
 def test_relative_times():

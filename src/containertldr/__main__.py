@@ -5,7 +5,6 @@ import os
 import signal
 import sys
 import threading
-import time
 from dataclasses import asdict
 from datetime import UTC, datetime
 from importlib.metadata import version
@@ -73,17 +72,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result and not result.errors else 1
 
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # as PID 1 in a container, SIGTERM is ignored otherwise
+    asked = threading.Event()  # set by the web UI's "Check now"
     if config.web_port:
-        start_web(config, args.dry_run)
-    follow_schedule(config, args.dry_run)
+        start_web(config, args.dry_run, asked)
+    follow_schedule(config, args.dry_run, asked)
     return 0
 
 
-def start_web(config: Config, dry_run: bool = False) -> uvicorn.Server:
+def start_web(config: Config, dry_run: bool = False, asked: threading.Event | None = None) -> uvicorn.Server:
     """Serve the web UI from a thread, so the schedule keeps the main thread and its SIGTERM handling."""
     # log_config=None keeps our log format; a line per page view would bury the checks' own lines
     uv_config = uvicorn.Config(
-        create_app(config, dry_run=dry_run),
+        create_app(config, dry_run=dry_run, asked=asked),
         host=config.web_host,
         port=config.web_port,
         log_config=None,
@@ -122,22 +122,25 @@ def check(config: Config, dry_run: bool) -> RunResult | None:
     return result
 
 
-def follow_schedule(config: Config, dry_run: bool) -> None:
+def follow_schedule(config: Config, dry_run: bool, asked: threading.Event) -> None:
+    """Check whenever it's due, and in between when asked is set."""
     while True:
         due = next_check(config, datetime.now(ZoneInfo(config.tz)))
         write_heartbeat(config.data_dir, due)
         log.info("next check at %s", due.strftime("%Y-%m-%d %H:%M %Z"))
-        on_time = sleep_until(due, config.data_dir)
+        time_to_check = sleep_until(due, config.data_dir, asked)
         config = reload(config)
-        if on_time:
+        if time_to_check:
             check(config, dry_run)
+            asked.clear()  # only now: until it's done the web UI shows it, and asking again changes nothing
 
 
-def sleep_until(due: datetime, data_dir: Path) -> bool:
-    """False if settings were saved in the meantime, since they may hold a new schedule."""
+def sleep_until(due: datetime, data_dir: Path, asked: threading.Event) -> bool:
+    """True once it's due or asked for. False if settings were saved first, since they may hold a new schedule."""
     saved = _saved_at(data_dir)
     while (wait := (due - datetime.now(UTC)).total_seconds()) > 0:
-        time.sleep(min(wait, 60))  # short naps, so a host that was suspended doesn't oversleep
+        if asked.wait(min(wait, 60)):  # short naps, so a host that was suspended doesn't oversleep
+            return True
         if _saved_at(data_dir) != saved:
             return False
     return True

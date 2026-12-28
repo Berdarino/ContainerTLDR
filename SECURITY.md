@@ -26,7 +26,7 @@ Please report security problems privately through GitHub: open the Security tab 
 
 ## The web UI's login
 
-With `CTLDR_WEB_PASSWORD` set, every page needs a login and settings can be changed there.
+With `CTLDR_WEB_PASSWORD` set, every page needs a login. Settings can be changed and checks started there.
 
 - The password only comes from the environment. ContainerTLDR doesn't store it, and the settings page can't
   change it, nor the port, the address or `/data`.

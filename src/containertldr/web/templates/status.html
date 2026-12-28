@@ -2,7 +2,17 @@
 {% from "_update.html" import update with context %}
 {% block title %}Status{% endblock %}
 {% block main %}
-<h2>Checks</h2>
+<div class="title-row">
+  <h2>Checks</h2>
+  {% if checking %}
+  <p><span class="spinner" aria-hidden="true"></span>{% if logged_in %}<a href="/check">Checking now</a>{% else %}Checking now{% endif %}</p>
+  {% elif logged_in %}
+  <form method="post" action="/check">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="primary">Check now</button>
+  </form>
+  {% endif %}
+</div>
 <dl class="stats">
   <div class="stat wide">
     <dt>Last check</dt>

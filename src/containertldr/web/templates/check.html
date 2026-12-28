@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="2">{% endblock %}
+{% block title %}Checking{% endblock %}
+{% block main %}
+<h2>Checking</h2>
+<p><span class="spinner" aria-hidden="true"></span>A check is running. This page goes back to the status page when it's
+done.</p>
+<p class="muted">With a model, every new update can take a minute or two. You don't have to wait here: updates are sent
+to your notification targets as usual.</p>
+<p><a href="/">Back to the status page</a></p>
+{% endblock %}
