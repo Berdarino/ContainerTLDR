@@ -100,3 +100,12 @@ def test_errors():
     assert plain_errors(errors)[1] == f"- {errors[0]}\n- {errors[1]}"
     assert discord_errors(errors)["content"].startswith("⚠️ Update check had errors\n- redis:")
     assert len(discord_errors([f"image-{i}: " + "e" * 100 for i in range(50)])["content"]) == 2000
+
+
+def test_a_newer_tag_is_named():
+    update = Update(["db"], "postgres:18", [], "18.7", "19.0", "Notes", None, "footer", new_tag="19")
+    assert update.title == "⬆️ db: 18.7 → 19.0 (new tag 19)"
+    assert "Image: postgres:18 → 19" in plain_update(update)[1]
+    assert discord_update(update)["embeds"][0]["fields"][1]["value"] == "postgres:18 → 19"
+    same = Update(["app"], "app:v2.1.0", [], "v2.1.0", "v2.2.0", "Notes", None, "footer", new_tag="v2.2.0")
+    assert same.title == "⬆️ app: v2.1.0 → v2.2.0 (new tag)"

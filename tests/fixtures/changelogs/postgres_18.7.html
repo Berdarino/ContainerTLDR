@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<body>
+    <div class="container-fluid">
+      <div class="row justify-content-md-center">
+        <div class="col">
+          <!-- Header -->
+          <nav class="navbar navbar-expand-lg navbar-light bg-light">
+            <a class="navbar-brand p-0" href="/">
+              <img class="logo" src="/media/img/about/press/elephant.png" alt="PostgreSQL Elephant Logo">
+            </a>
+            <input type="checkbox" id="navbar-toggler" aria-controls="pgNavbar" aria-expanded="false" aria-label="Toggle navigation">
+            <label for="navbar-toggler" id="navbar-toggler-label" class="navbar-toggler" tabindex="0"><span class="navbar-toggler-icon"></span></label>
+            <div class="navbar-collapse" id="pgNavbar">
+              <ul class="navbar-nav mr-auto">
+                <li class="nav-item p-2"><a href="/" title="Home">Home</a></li>
+                <li class="nav-item p-2"><a href="/about/" title="About">About</a></li>
+                <li class="nav-item p-2"><a href="/download/" title="Download">Download</a></li>
+                <li class="nav-item p-2"><a href="/docs/" title="Documentation">Documentation</a></li>
+                <li class="nav-item p-2"><a href="/community/" title="Community">Community</a></li>
+                <li class="nav-item p-2"><a href="/developer/" title="Developers">Developers</a></li>
+                <li class="nav-item p-2"><a href="/support/" title="Support">Support</a></li>
+                <li class="nav-item p-2"><a href="/about/donate/" title="Donate">Donate</a></li>
+                <li class="nav-item p-2"><a href="/account/" title="Your account">Your account</a></li>
+              </ul>
+              <form role="search" method="get" action="/search/">
+                <div class="input-group">
+                  <input id="q" name="q" type="text" size="20" maxlength="255" accesskey="s"  class="form-control" placeholder="Search for...">
+                  <span class="input-group-btn">
+                    <button class="btn btn-default" type="submit"><i class="fas fa-search"></i></button>
+                  </span>
+                </div><!-- /input-group -->
+              </form>
+              <form id="form-theme" class="form-inline d-none">
+                <button id="btn-theme" class="btn btn-default ml-1" type="button"></button>
+              </form>
+            </div>
+          </nav>
+        </div>
+      </div>
+      <div class="row justify-content-center pg-shout-box">
+        <div class="col text-white text-center">November 19, 2026: <a href="/about/news/postgresql-19-released-3449/">PostgreSQL 19 Released!</a>
+
+</div>
+      </div>
+    </div>
+    
+<div class="container-fluid margin">
+  <div class="row">
+    <div class="col-lg-2">
+      <div id="pgSideWrap">
+       
+       <div id="pgSideNav">
+         <h2>Quick Links</h2>
+
+         <ul>
+           
+           
+           <li><a href="/docs/">Documentation</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/">Manuals</a>
+            
+             <ul>
+             
+              <li class="last-child"><a href="/docs/manuals/archive/">Archive</a></li>
+             
+             </ul>
+            
+            
+           
+           </li>
+           <li><a href="/docs/release/">Release Notes</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/books/">Books</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/online-resources/">Tutorials &amp; Other Resources</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/faq/">FAQ</a>
+            
+            
+           
+           </li>
+           <li class="last-child"><a href="https://wiki.postgresql.org">Wiki</a>
+            
+            
+           </li>
+            
+           
+        </ul>
+
+       </div>
+       
+      </div> <!-- pgSideWrap -->
+    </div>
+    <div class="col-lg-10">
+      <div id="pgContentWrap">
+        
+
+
+<div id="release-notes" class="row">
+    <div class="col-md-10">
+      <section>
+        <h1>Release Notes <i class="far fa-file-alt"></i></h1>
+        <h2>
+          PostgreSQL
+          18.7
+        </h2>
+      </section>
+      <div id="docContent">
+        <div class="navheader">
+  <table width="100%" summary="Navigation header">
+    <tr>
+      <th colspan="5" align="center">E.1.&nbsp;Release 18.7</th>
+    </tr>
+    <tr>
+      <td width="10%" align="left"><a accesskey="p" href="release.html" title="Appendix&nbsp;E.&nbsp;Release Notes">Prev</a>&nbsp;</td>
+      <td width="10%" align="left"><a accesskey="u" href="release.html" title="Appendix&nbsp;E.&nbsp;Release Notes">Up</a></td>
+      <th width="60%" align="center">Appendix&nbsp;E.&nbsp;Release Notes</th>
+      <td width="10%" align="right"><a accesskey="h" href="index.html" title="PostgreSQL 18.7 Documentation">Home</a></td>
+      <td width="10%" align="right">&nbsp;<a accesskey="n" href="release-18-6.html" title="E.2.&nbsp;Release 18.6">Next</a></td>
+    </tr>
+  </table>
+  <hr />
+</div>
+<div class="sect1" id="RELEASE-18-7">
+  <div class="titlepage">
+    <div>
+      <div>
+        <h2 class="title" style="clear: both">E.1.&nbsp;Release 18.7 <a href="#RELEASE-18-7" class="id_link">#</a></h2>
+      </div>
+    </div>
+  </div>
+  <div class="toc">
+    <dl class="toc">
+      <dt><span class="sect2"><a href="release-18-7.html#RELEASE-18-7-MIGRATION">E.1.1. Migration to Version 18.7</a></span></dt>
+      <dt><span class="sect2"><a href="release-18-7.html#RELEASE-18-7-CHANGES">E.1.2. Changes</a></span></dt>
+    </dl>
+  </div>
+  <p><strong>Release date:&nbsp;</strong>2026-11-12</p>
+  <p>This release contains a variety of fixes from 18.6. For information about new features in major release 18, see <a class="xref" href="release-18.html" title="E.7.&nbsp;Release 18">Section&nbsp;E.7</a>.</p>
+  <div class="sect2" id="RELEASE-18-7-MIGRATION">
+    <div class="titlepage">
+      <div>
+        <div>
+          <h3 class="title">E.1.1.&nbsp;Migration to Version 18.7 <a href="#RELEASE-18-7-MIGRATION" class="id_link">#</a></h3>
+        </div>
+      </div>
+    </div>
+    <p>A dump/restore is not required for those running 18.X.</p>
+    <p>However, several different bugs have been discovered that could result in index corruption. Examine the changelog entries below that mention <code class="command">REINDEX</code>, and reindex any indexes you have that might be affected.</p>
+    <p>Also, existing incremental backup files should not be trusted, thanks to the discovery of several ways that they could become corrupt. It's recommended that users of incremental backups take a new full backup after updating and use it as the basis for subsequent incremental backups.</p>
+    <p>Also, if you are upgrading from a version earlier than 18.6, see <a class="xref" href="release-18-6.html" title="E.2.&nbsp;Release 18.6">Section&nbsp;E.2</a>.</p>
+  </div>
+  <div class="sect2" id="RELEASE-18-7-CHANGES">
+    <div class="titlepage">
+      <div>
+        <div>
+          <h3 class="title">E.1.2.&nbsp;Changes <a href="#RELEASE-18-7-CHANGES" class="id_link">#</a></h3>
+        </div>
+      </div>
+    </div>
+    <div class="itemizedlist">
+      <ul class="itemizedlist" style="list-style-type: disc;">
+        <li class="listitem">
+          <p>Add defenses against problems caused by altering composite types concurrently with operations on data of those types (Heikki Linnakangas, Andres Freund, Nathan Bossart, Nikhil Sontakke) <a class="ulink" href="https://postgr.es/c/afaff70f0" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/692f4b3c4" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/9ef1cd650" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/9ddd897b3" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/1bb9942e2" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/bcc692493" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/bb66a4e82" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/05fc87f95" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/d48d28c4b" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/67d89bb22" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/e72f4e91c" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/5db4823d0" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/26ff7cbd3" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/fdbb7ffbb" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/ff6d9deca" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/7bc2d46d1" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/dcb2ff56d" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/7c32010ca" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/da2cb6090" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/8b1a2a8ac" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/391884d5c" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/edcd260d9" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/d835dc88d" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/cfdd09589" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/5f0add5cf" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/30d81a0ba" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/edcc027ee" target="_top">§</a> <a class="ulink" href="https://postgr.es/c/412297476" target="_top">§</a></p>
+          <p>Operations such as <code class="command">ALTER TABLE ... ALTER COLUMN TYPE</code> are hazardous because tuples of the older row layout may still exist in the system. While we have long had some checks to defend against that, they were never really complete, and they entirely failed to detect cases where composite types were changed concurrently with queries using them. This voluminous set of patches attempts to improve that.</p>
+          <p>Introduce versioning logic to permit detection of composite datums that don't match the tuple descriptor we wish to interpret them with. For full protection, this change requires rebuilding C-language extensions, and there are some extensions that will require source-code changes. If necessary, the new <code class="varname">composite_type_mismatch</code> server parameter can be used to disable these checks, but doing so carries security risks.</p>
+          <p>Add locking to prevent cases such as <code class="literal">ALTER TYPE</code> on a composite type used in a <code class="literal">CREATE TABLE</code> that hasn't committed yet.</p>
+          <p>Tighten the rules about whether <code class="literal">ALTER COLUMN TYPE</code> is allowed when dependencies exist on the composite type. For example, it's no longer allowed when a function's default expression or new-style SQL function body depends on the type.</p>
+          <p>The <span class="productname">PostgreSQL</span> Project thanks Andrew Gierth, Alexander Lakhin, Francesco Verardi, Hcamael, Tomer Fichman, OpenAI Security Research Team, Peter Geoghegan, Mehmet Ince, Bryan Green, Sumedh Pathak, Sergey Shinderuk, Yuxiao Guo, Nikhil Sontakke, Daniel Bakker, the Anthropic OSS program, Claude and Ada Logics for reporting this problem. (CVE-2026-6460)</p>
+        </li>
+        <li class="listitem">
+          <p>Cope with concurrent rowtype changes in <code class="function">ExecEvalFieldStore[De]Form()</code> (Tomas Vondra, Heikki Linnakangas) <a class="ulink" href="https://postgr.es/c/4ccea70a1" target="_top">§</a></p>
+          <p>The <span class="productname">PostgreSQL</span> Project thanks OpenAI Codex Security, Bronson Yen, Mehmet Ince, Claude and Ada Logics for reporting this problem. (CVE-2026-116306)</p>
+        </li>
+        <li class="listitem">
+          <p>Guard against malicious alteration of a table while a statistics import function is running on it (Masahiko Sawada) <a class="ulink" href="https://postgr.es/c/780900dcf" target="_top">§</a></p>
+          <p>Previously it was possible to store statistics that no longer match the table, leading to crashes or other problems later.</p>
+          <p>The <span class="productname">PostgreSQL</span> Project thanks Mehmet Ince for reporting this problem. (CVE-2026-116329)</p>
+        </li>
+        <li class="listitem">
+          <p>Enforce view row visibility in <code class="literal">INSERT ... ON CONFLICT</code> (Peter Geoghegan, Zsolt Parragi) <a class="ulink" href="https://postgr.es/c/a244ef271" target="_top">§</a></p>
+          <p>When applied to a view, <code class="literal">INSERT ... ON CONFLICT DO UPDATE</code> could update rows that should be hidden by the view's <code class="literal">WHERE</code> clause. Although it was documented, this behavior is surely unexpected, and it gives rise to security problems: a user can update rows he should have no privilege to reach. Updating is incorrect, but inserting is impossible too (it would fail due to the unique arbiter index), so throw an error instead when the case arises. <code class="literal">INSERT ... ON CONFLICT DO SELECT</code> could show such rows as well, but no longer does.</p>
+          <p>The <span class="productname">PostgreSQL</span> Project thanks Qing Xu, Carl Andersen, Zsolt Parragi, the Anthropic OSS program, Shihao Zhong, and Josef Šimánek for reporting this problem. (CVE-2026-16237)</p>
+        </li>
+        <li class="listitem">
+          <p>Align <code class="literal">REASSIGN OWNED</code>'s caller-privilege checks with <code class="literal">ALTER ... OWNER TO</code>'s checks (Zsolt Parragi) <a class="ulink" href="https://postgr.es/c/ea228688e" target="_top">§</a></p>
+          <p>Since v16, giving an object to another role requires the ability to <code class="literal">SET ROLE</code> to that role. However, a role granted <code class="literal">INHERIT TRUE, SET FALSE</code> could bypass that via <code class="literal">REASSIGN OWNED</code>. A role granted <code class="literal">INHERIT FALSE, SET TRUE</code> saw the inverse problem: <code class="literal">REASSIGN OWNED</code> failed while <code class="literal">ALTER OWNER</code> succeeded. Make <code class="literal">REASSIGN</code> follow the <code class="literal">ALTER OWNER</code> rules.</p>
+          <p><code class="literal">REASSIGN OWNED</code> also bypassed the <code class="literal">CREATEDB</code> privilege check in <code class="literal">ALTER DATABASE OWNER</code>.</p>
+          <p>In v15 and v14, <code class="literal">REASSIGN OWNED</code>'s privilege check is stricter than the membership checks in <code class="literal">ALTER OWNER</code>. Leave that alone, but still fix the missing <code class="literal">CREATEDB</code> check.</p>
+          <p>The <span class="productname">PostgreSQL</span> Project thanks Zsolt Parragi for reporting this problem. (CVE-2026-120146)</p>
+        </li>
+        <li class="listitem">
+          <p>Fix use-after-free in <code class="literal">COPY FROM ON_ERROR</code> reporting (Masahiko Sawada) <a class="ulink" href="https://postgr.es/c/8d9f203b8" target="_top">§</a></p>
+          <p>An error report raised in <code class="literal">COPY FROM</code> could disclose server memory.</p>
+          <p>The <span class="productname">PostgreSQL</span> Project thanks Jiyong Ahn, Claude and Ada Logics for reporting this problem. (CVE-2026-116310)</p>
+        </li>
+        </ul></div>
+ version-list">
+      <section>
+        <h2>Versions</h2>
+      </section>
+      <ul>
+        
+          <li>
+            
+              <strong>
+                18.7
+              </strong>
+            
+          </li>
+        
+          <li>
+            
+              <a href="/docs/release/18.6/">
+                18.6
+              </a>
+            
+          </li>
+        
+          <li>
+            
+              <a href="/docs/release/18.4/">
+                18.4
+              </a>
+            
+          </li>
+        
+          <li>
+            
+              <a href="/docs/release/18.3/">
+                18.3
+              <</body></html>

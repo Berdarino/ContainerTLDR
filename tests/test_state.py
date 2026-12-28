@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from containertldr.state import State, same_version, state_key
+from containertldr.state import HISTORY, State, same_version, state_key, tag_key
 
 RADARR = "lscr.io/linuxserver/radarr:latest"
 KEY = state_key(RADARR, "sha256:old")
@@ -108,3 +108,28 @@ def test_files_from_0_1_0_still_load(tmp_path):
     state = State.load(path)
     assert state.errors == set()
     assert state.entries[KEY].message is None
+
+
+def message(title):
+    return {"title": title, "summary": "Fixes", "link": None, "footer": "1 release note"}
+
+
+def test_deployed_updates_go_to_the_history(tmp_path):
+    path = tmp_path / "state.json"
+    state = State.load(path)
+    state.record(KEY, "sha256:r1", "6.4.5", message("radarr"))
+    state.record(state_key("redis:8", "sha256:old"), "sha256:r2", "8.2.2", message("redis"))
+    state.record(state_key("postgres:18", "sha256:old"), "sha256:r3", "18.7")  # baselined, so nothing was sent
+    state.keep_only(set(), deployed=lambda key, entry: "redis" not in key)
+    state = State.load(path)
+    assert state.entries == {}
+    assert [h["title"] for h in state.history] == ["radarr"]
+    assert state.history[0]["deployed"] >= state.history[0]["reported"]
+
+
+def test_the_history_is_capped(tmp_path):
+    state = State.load(tmp_path / "state.json")
+    for i in range(HISTORY + 5):
+        state.record(tag_key(f"app:{i}"), "sha256:x", "1", message(f"update {i}"))
+        state.keep_only(set(), deployed=lambda key, entry: True)
+    assert len(state.history) == HISTORY and state.history[0]["title"] == f"update {HISTORY + 4}"

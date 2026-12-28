@@ -25,6 +25,7 @@ Reply in this exact format, plain Markdown, no preamble:
 **Verdict:** "Safe to update" or "Review before updating", plus a short reason"""
 
 FORCED_VERDICT = "**Verdict:** Review before updating, the notes mention a breaking change or required action"
+PARTIAL_VERDICT = "**Verdict:** Review before updating, the release notes were too long to read in full"
 
 _TAGS = re.compile(r"</?notes>", re.I)
 _THINK = re.compile(r"<think>.*?</think>", re.S)
@@ -43,13 +44,21 @@ def build_messages(app: str, current: str, new: str, notes: str) -> list[dict[st
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
 
 
-def clean_reply(reply: str) -> str:
+def clean_reply(reply: str, partial: bool = False) -> str:
     """Tidy the model's reply and make sure the verdict agrees with the Breaking line.
 
     An 8B model will sometimes list a breaking change and still say "Safe to update". Only a few fixed
-    phrasings count as "nothing breaking"; anything else forces "Review before updating".
+    phrasings count as "nothing breaking"; anything else forces "Review before updating". So does partial:
+    the model didn't get to see all of the notes, so it can't know that an update is safe.
     """
-    text = _THINK.sub("", reply).strip()
+    text = _check_breaking(_THINK.sub("", reply).strip())
+    verdict = _VERDICT.search(text)
+    if partial and verdict and not _says_review(verdict):
+        return text[: verdict.start()] + PARTIAL_VERDICT + text[verdict.end() :]
+    return text
+
+
+def _check_breaking(text: str) -> str:
     breaking = _BREAKING.search(text)
     if not breaking:
         return text  # not in our format, pass it through
@@ -59,9 +68,13 @@ def clean_reply(reply: str) -> str:
     verdict = _VERDICT.search(text)
     if not verdict:
         return f"{text}\n{FORCED_VERDICT}"
-    if verdict[1].strip(" *_\"'").lower().startswith("review"):
+    if _says_review(verdict):
         return text
     return text[: verdict.start()] + FORCED_VERDICT + text[verdict.end() :]
+
+
+def _says_review(verdict: re.Match) -> bool:
+    return verdict[1].strip(" *_\"'").lower().startswith("review")
 
 
 def verdict_of(summary: str) -> str | None:

@@ -1,5 +1,3 @@
-import re
-
 from starlette.datastructures import FormData
 
 from ..discovery import LABEL_PREFIX, ImageGroup
@@ -8,14 +6,16 @@ from ..resolve import LABELS, resolve
 
 # The containertldr.* labels' fields, which a fix can set for every container on an image at once
 FIELDS = {
-    "repo": "The GitHub repo with the release notes, as owner/name",
+    "repo": "The repo with the release notes: owner/name on GitHub, or the address of a GitLab or Forgejo repo",
     "version": "Where the image keeps its app version: label, env:NAME, or none to go by build dates",
     "tag_prefix": "Only count release tags starting with this, for repos that release several things",
-    "notes_url": "Link to send when there are no release notes on GitHub",
+    "notes_url": "Link to send when no release notes are found",
+    "changelog": "Read the release notes from this text file, web page or RSS feed",
     "commits": "The image is built from a branch: summarise the commits between the two builds",
+    "newer_tags": "Also report newer versions under another tag, like postgres:19 while postgres:18 runs",
 }
+SWITCHES = ("commits", "newer_tags")  # true or false
 LABEL_NAMES = {field: LABEL_PREFIX + label for label, field in LABELS.items()}
-_REPO = re.compile(r"[\w.-]+/[\w.-]+")
 
 
 def fix_from(form: FormData) -> dict[str, str]:
@@ -25,14 +25,13 @@ def fix_from(form: FormData) -> dict[str, str]:
 def fix_problems(image: ImageRef, key: str, fix: dict[str, str], mappings: dict[str, dict]) -> list[str]:
     """What's wrong with a fix, checked the way labels are."""
     problems = []
-    if (repo := fix.get("repo")) and not _REPO.fullmatch(repo):
-        problems.append(f"The repo should be owner/name, like Radarr/Radarr, not {repo!r}")
     if (url := fix.get("notes_url")) and not url.startswith(("https://", "http://")):
         problems.append(f"The notes URL should start with https://, not {url!r}")
-    try:
-        resolve(image, {}, None, mappings, {key: fix})
-    except ValueError as e:
-        problems.append(str(e))
+    for field, value in fix.items():  # one by one, since resolve() stops at the first problem
+        try:
+            resolve(image, {}, None, mappings, {key: {field: value}})
+        except ValueError as e:
+            problems.append(str(e))
     return problems
 
 
@@ -44,7 +43,9 @@ def defaults(image: ImageRef, groups: list[ImageGroup], mappings: dict[str, dict
         "version": upstream.version or "none",
         "tag_prefix": upstream.tag_prefix,
         "notes_url": upstream.notes_url or "",
+        "changelog": upstream.changelog or "",
         "commits": "true" if upstream.commits else "false",
+        "newer_tags": "true" if upstream.newer_tags else "false",
     }
 
 

@@ -1,22 +1,18 @@
 import time
-from datetime import UTC, datetime, timedelta
+from collections.abc import Iterable
+from datetime import UTC, datetime
 
 import httpx
 
+from .forge import Forge, ForgeError, commits_release
 from .releases import Release
 
-# Releases are fetched back to the running image's build date, minus this margin for images that were
-# built a while after the release they contain
-LOOKBACK = timedelta(days=30)
-MAX_PAGES = 10
-MAX_COMMITS = 100
 
-
-class GitHubError(Exception):
+class GitHubError(ForgeError):
     pass
 
 
-class GitHub:
+class GitHub(Forge):
     def __init__(
         self,
         token: str | None = None,
@@ -30,42 +26,29 @@ class GitHub:
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        self.http = httpx.Client(base_url=url, headers=headers, timeout=30, transport=transport)
+        super().__init__(httpx.Client(base_url=url, headers=headers, timeout=30, transport=transport))
         self.limited_until: datetime | None = None
-        self._releases: dict[tuple[str, datetime], list[Release]] = {}
-
-    def releases(self, repo: str, since: datetime) -> list[Release]:
-        """Published releases of repo, newest first, going back far enough to cover since. Cached for the run.
-
-        Paging stops on dates rather than versions: repos with parallel branches (redis 8.8 and 8.10) mix
-        old versions in among new releases.
-        """
-        key = (repo, since)
-        if key not in self._releases:
-            found = []
-            url = f"/repos/{repo}/releases?per_page=100"
-            for _ in range(MAX_PAGES):
-                r = self._get(url)
-                page = [_release(d) for d in r.json() if not d["draft"]]
-                found += page
-                url = r.links.get("next", {}).get("url")
-                if not url or (page and min(p.published for p in page) < since - LOOKBACK):
-                    break
-            self._releases[key] = found
-        return self._releases[key]
 
     def compare(self, repo: str, base: str, head: str) -> Release:
-        """Commits between two revisions as one release, for images built from a branch."""
         data = self._get(f"/repos/{repo}/compare/{base}...{head}").json()
-        commits = data["commits"][-MAX_COMMITS:]  # oldest first, so this keeps the newest
-        body = "\n".join("- " + c["commit"]["message"].partition("\n")[0] for c in commits)
-        published = datetime.fromisoformat(commits[-1]["commit"]["committer"]["date"]) if commits else datetime.now(UTC)
-        return Release(f"{base[:7]}...{head[:7]}", published, body, data["html_url"])
+        commits = [
+            (c["commit"]["message"], datetime.fromisoformat(c["commit"]["committer"]["date"])) for c in data["commits"]
+        ]
+        return commits_release(base, head, commits, data.get("total_commits", len(commits)), data["html_url"])
 
     def rate_limit(self) -> tuple[int, int]:
         """The hourly limit and what's left of it. Asking doesn't count against it."""
         core = self._get("/rate_limit").json()["resources"]["core"]
         return core["limit"], core["remaining"]
+
+    def _releases_url(self, repo: str) -> str:
+        return f"/repos/{repo}/releases?per_page=100"
+
+    def _release(self, d: dict) -> Release | None:
+        return read_release(d)
+
+    def _files(self, repo: str) -> Iterable[tuple[str, str, str]]:
+        return files(self._get(f"/repos/{repo}/contents/").json())
 
     def _get(self, url: str) -> httpx.Response:
         if self.limited_until and datetime.now(UTC) < self.limited_until:
@@ -90,9 +73,16 @@ class GitHub:
         return r
 
 
-def _release(d: dict) -> Release:
+def read_release(d: dict) -> Release | None:
+    """A release as GitHub's API has it, and Forgejo's after it."""
+    if d["draft"]:
+        return None
     published = datetime.fromisoformat(d["published_at"])
     return Release(d["tag_name"], published, d["body"] or "", d["html_url"], d["prerelease"])
+
+
+def files(contents: list[dict]) -> Iterable[tuple[str, str, str]]:
+    return ((f["name"], f["download_url"], f["html_url"]) for f in contents if f["type"] == "file")
 
 
 def _limit_message(until: datetime) -> str:

@@ -6,7 +6,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from containertldr.github import LOOKBACK, GitHub, GitHubError
+from containertldr.forge import LOOKBACK
+from containertldr.github import GitHub, GitHubError
 
 FIXTURES = Path(__file__).parent / "fixtures" / "github"
 PAPRA = json.loads((FIXTURES / "papra_releases.json").read_text())  # recorded 2026-10-19, 30 releases

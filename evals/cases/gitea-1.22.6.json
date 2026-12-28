@@ -1,0 +1,15 @@
+{
+  "app": "gitea",
+  "current": "1.22.5",
+  "new": "v1.22.6",
+  "expect": "safe",
+  "why": "A security fix and bug fixes",
+  "releases": [
+    {
+      "tag": "v1.22.6",
+      "published": "2024-12-13T08:55:50Z",
+      "url": "https://github.com/go-gitea/gitea/releases/tag/v1.22.6",
+      "body": "## SECURITY\r\n  * Fix misuse of PublicKeyCallback(#32810)\r\n## BUGFIXES\r\n  * Fix lfs migration (#32812) (#32818)\r\n  * Add missing two sync feed for refs/pull (#32815)\r\n## TESTING\r\n  * Avoid MacOS keychain dialog in integration tests (#32813) (#32816)\r\n\r\nInstances on **[Gitea Cloud](https://cloud.gitea.com)** will be automatically upgraded to this version during the specified maintenance window.\r\n"
+    }
+  ]
+}

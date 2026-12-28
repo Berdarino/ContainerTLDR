@@ -1,6 +1,6 @@
 import pytest
 
-from containertldr.prompt import FORCED_VERDICT, build_messages, clean_reply, verdict_of
+from containertldr.prompt import FORCED_VERDICT, PARTIAL_VERDICT, build_messages, clean_reply, verdict_of
 
 EXPECTED_USER = """\
 App: papra
@@ -107,3 +107,12 @@ def test_verdict_for_the_status_page():
     assert verdict_of("Verdict: review before updating") == "review"
     assert verdict_of("No detailed release notes for this change, see the link above.") is None
     assert verdict_of("**Verdict:** Depends on your setup") is None
+
+
+def test_never_safe_when_the_notes_were_cut():
+    safe = "**Breaking / action needed:** None mentioned\n**Verdict:** Safe to update, only fixes"
+    assert clean_reply(safe, partial=True) == f"**Breaking / action needed:** None mentioned\n{PARTIAL_VERDICT}"
+    assert verdict_of(clean_reply("Mostly fixes.\n**Verdict:** Probably safe", partial=True)) == "review"
+    review = "**Breaking / action needed:** Config moved\n**Verdict:** Review before updating, move it first"
+    assert clean_reply(review, partial=True) == review
+    assert clean_reply(PAPRA_REPLY, partial=True).endswith(FORCED_VERDICT)  # the better reason of the two

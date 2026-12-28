@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from .discovery import LABEL_PREFIX
+from .forges import split_repo
 from .registry import ImageRef, parse_ref
 
 MAPPINGS = Path(__file__).with_name("mappings.yaml")
@@ -14,21 +15,27 @@ LABELS = {
     "version": "version",
     "tag-prefix": "tag_prefix",
     "notes-url": "notes_url",
+    "changelog": "changelog",
     "commits": "commits",
+    "newer-tags": "newer_tags",
 }
 OCI_SOURCE = "org.opencontainers.image.source"
 GUESSES = ("image source label", "ghcr path")  # how a repo was found when nobody said which it is
-_GITHUB_URL = re.compile(r"https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?")
+# Where an image's source label may point. Images come from anyone, so a label can't send us to just any host.
+FORGES = ("github.com", "gitlab.com", "codeberg.org")
+_REPO = re.compile(r"[\w.-]+(/[\w.-]+)+")
 
 
 @dataclass(frozen=True)
 class Upstream:
-    repo: str | None  # GitHub owner/name
+    repo: str | None  # owner/name on GitHub, or with its host in front: codeberg.org/owner/name
     version: str | None = "label"  # where the app version is: "label", "env:NAME", or None to use build dates
     tag_prefix: str = ""
     commits: bool = False
     notes_url: str | None = None
     found_by: str = "none"  # how repo was found, for the notification footer
+    newer_tags: bool = False  # also report newer versions under another tag
+    changelog: str | None = None  # read the release notes from this file, page or feed
 
 
 def load_mappings(path: Path = MAPPINGS) -> dict[str, dict]:
@@ -59,26 +66,50 @@ def resolve(
             known = ", ".join(LABEL_PREFIX + n for n in ["enable", *LABELS])
             raise ValueError(f"unknown label {key}, expected one of {known}")
     found_by = "label" if LABEL_PREFIX + "repo" in labels else "fix" if "repo" in fix else "mappings"
+    if entry.get("repo"):
+        entry["repo"] = read_repo(entry["repo"])
+    if (changelog := entry.get("changelog")) and not changelog.startswith(("https://", "http://")):
+        raise ValueError(f"{LABEL_PREFIX}changelog should be an address starting with https://, not {changelog!r}")
     if "repo" not in entry:  # an explicit repo: null in the mappings means there's nothing to guess
         entry["repo"], found_by = _guess_repo(image, image_labels or {})
 
     version = entry.get("version", "label")
     if version not in ("label", "none", None) and not str(version).startswith("env:"):
         raise ValueError(f"{LABEL_PREFIX}version should be label, env:NAME or none, not {version!r}")
-    commits = entry.get("commits", False)
     return Upstream(
         repo=entry["repo"],
         version=None if version in ("none", None) else version,
         tag_prefix=entry.get("tag_prefix") or "",
-        commits=commits is True or str(commits).lower() == "true",
+        commits=_true(entry.get("commits")),
         notes_url=entry.get("notes_url"),
         found_by=found_by if entry["repo"] else "none",
+        newer_tags=_true(entry.get("newer_tags")),
+        changelog=entry.get("changelog"),
     )
 
 
+def read_repo(value: str) -> str:
+    """'owner/name' for GitHub, 'host/owner/name' for others, from either of those or the repo's address."""
+    repo = re.sub(r"^https?://", "", value.strip()).split("/-/")[0].strip("/").removesuffix(".git")
+    repo = repo.removeprefix("github.com/")
+    on_github = split_repo(repo)[0] is None
+    if not _REPO.fullmatch(repo) or (on_github and (repo.count("/") != 1 or "." in repo.split("/")[0])):
+        expected = "owner/name on GitHub, or the address of a GitLab or Forgejo repo"
+        raise ValueError(f"{LABEL_PREFIX}repo should be {expected}, not {value!r}")
+    return repo
+
+
+def _true(value: object) -> bool:
+    return str(value).lower() == "true"
+
+
 def _guess_repo(image: ImageRef, image_labels: dict[str, str]) -> tuple[str | None, str]:
-    if m := _GITHUB_URL.fullmatch(image_labels.get(OCI_SOURCE, "")):
-        return f"{m[1]}/{m[2]}", "image source label"
+    source = image_labels.get(OCI_SOURCE, "")
+    if source.startswith(tuple(f"{scheme}://{host}/" for host in FORGES for scheme in ("https", "http"))):
+        try:
+            return read_repo(source), "image source label"
+        except ValueError:  # not a repo's address, e.g. a page in one
+            pass
     if image.host == "ghcr.io" and image.repo.count("/") == 1:
         return image.repo, "ghcr path"
     return None, "none"

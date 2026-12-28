@@ -10,13 +10,15 @@ Please report security problems privately through GitHub: open the Security tab 
 - It only reads from the Docker API: listing and inspecting containers and images. Run it behind a socket proxy
   with `POST=0`, as in [examples/docker-compose.yml](examples/docker-compose.yml), so it couldn't do more even if
   it tried.
-- It only makes outbound requests: to container registries, the GitHub API, your LLM and your notification
-  services. It doesn't listen on any port unless `CTLDR_WEB_PORT` is set.
+- It only makes outbound requests: to container registries, the APIs of GitHub, GitLab and Codeberg, changelogs,
+  your LLM and your notification services. Other hosts are only contacted if you name them in a label or in the web
+  UI. An image's own labels can't: a changelog or another host in those is ignored, since images come from anyone and
+  the address could be on your network. It doesn't listen on any port unless `CTLDR_WEB_PORT` is set.
 - Without `CTLDR_WEB_PASSWORD`, the web UI that `CTLDR_WEB_PORT` turns on is read-only and has no login. It shows
   container names, image references and update summaries, but no settings or secrets. Keep it on your LAN, or put
   it behind your reverse proxy's authentication if it's reachable from further away.
 - Webhooks are off unless `CTLDR_WEBHOOK_TOKEN` is set. They need that token, compared in constant time, and all
-  they can do is ask for a check of one image, the same check the schedule runs.
+  they can do is ask for a check of one image that's running, and name a newer tag of it to summarise.
 - It runs as a non-root user and only writes to `/data`, so a read-only root filesystem works.
 - Secrets (notification URLs, `GITHUB_TOKEN`, the LLM API key, the web UI password, the webhook token, registry
   logins) are never logged. The settings printed at startup leave them out, and notification URLs in log messages
@@ -51,7 +53,8 @@ ContainerTLDR gives third-party release notes to an LLM, so a release note could
 - Notifications can't ping anyone. Discord messages go out with mentions turned off, and `@everyone`, `@here` and
   `@channel` are broken up for other services.
 - The verdict is checked against the "Breaking / action needed" line in code, so a model that says "Safe to
-  update" while a breaking change is listed gets overruled.
+  update" while a breaking change is listed gets overruled. So does one that wasn't given all of the notes, because
+  they were too long.
 - The web UI escapes a summary before it formats its bold text and lists, so HTML in a release note or in the
   model's reply is never rendered.
 

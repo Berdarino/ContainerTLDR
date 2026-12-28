@@ -1,0 +1,15 @@
+{
+  "app": "vaultwarden",
+  "current": "1.32.6",
+  "new": "1.32.7",
+  "expect": "safe",
+  "why": "A security fix and small improvements",
+  "releases": [
+    {
+      "tag": "1.32.7",
+      "published": "2024-12-20T09:51:55Z",
+      "url": "https://github.com/dani-garcia/vaultwarden/releases/tag/1.32.7",
+      "body": "## Security Fixes\r\n\r\nThis release contains a security fix for the following CVE https://github.com/dani-garcia/vaultwarden/security/advisories/GHSA-g65h-982x-4m5m. \r\n\r\nThis vulnerability affects any installations that have the  `ORG_GROUPS_ENABLED` setting enabled, and we urge anyone doing so to update as soon as possible.\r\n\r\n## What's Changed\r\n* feat: mask _smtp_img_src in support string by @tessus in https://github.com/dani-garcia/vaultwarden/pull/5281\r\n* Some refactoring, optimizations and security fixes by @BlackDex in https://github.com/dani-garcia/vaultwarden/pull/5291\r\n* Allow adding connect-src entries by @BlackDex in https://github.com/dani-garcia/vaultwarden/pull/5293\r\n* Use updated fern instead of patch by @BlackDex in https://github.com/dani-garcia/vaultwarden/pull/5298\r\n\r\n\r\n**Full Changelog**: https://github.com/dani-garcia/vaultwarden/compare/1.32.6...1.32.7"
+    }
+  ]
+}

@@ -145,3 +145,20 @@ def test_talks_to_a_socket_proxy_over_tcp():
 def test_knows_which_images_were_built_here(identity, built_here):
     img = image(OLD, f"myapp@{OLD_DIGEST}", identity=identity)
     assert running([container("c1", "myapp", "myapp:latest", OLD)], [img])[0].local.built_here is built_here
+
+
+def test_an_image_cannot_name_a_host_to_read_from():
+    baked = {
+        "containertldr.changelog": "http://router.lan/reboot",
+        "containertldr.repo": "git.lan/someone/app",
+        "containertldr.version": "env:APP_VERSION",
+    }
+    built = {**OLD_SONARR, "Config": {"Labels": baked}}
+    groups = running([container("c1", "sonarr", SONARR, OLD, baked)], [built])  # containers get their image's labels
+    assert groups[0].labels == {"containertldr.version": "env:APP_VERSION"}
+    mine = {**baked, "containertldr.changelog": "http://git.lan/app/CHANGELOG.md", "containertldr.repo": "someone/app"}
+    groups = running([container("c1", "sonarr", SONARR, OLD, mine)], [built])
+    assert groups[0].labels == mine
+    on_github = {**OLD_SONARR, "Config": {"Labels": {"containertldr.repo": "someone/app"}}}
+    groups = running([container("c1", "sonarr", SONARR, OLD, {"containertldr.repo": "someone/app"})], [on_github])
+    assert groups[0].labels == {"containertldr.repo": "someone/app"}

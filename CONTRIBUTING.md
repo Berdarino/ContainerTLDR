@@ -28,6 +28,22 @@ The tests never touch the network. Responses from GitHub and the registries are 
 and served through httpx's mock transport. If you change how a response is read, record a fresh one rather than
 writing it by hand.
 
+## Verdicts
+
+Whether a model finds the breaking changes can't be tested without one. `evals/` has real release notes whose right
+verdict is known, and a script that asks a model about each of them:
+
+```sh
+uv run python evals/run.py                                    # the model your CTLDR_LLM_* variables name
+uv run python evals/run.py --model qwen3:8b --model gemma3:12b --repeat 3
+```
+
+Run it before and after changing the prompt, how notes are shortened, or the default model. What matters most is that
+nothing is missed: a missed breaking change is an update that said "Safe to update" and wasn't.
+
+To add a case, put a file like the others in `evals/cases/`, with the release exactly as GitHub's API returns it. Read
+the notes to the end first, and leave out any where people could disagree about the verdict.
+
 ## Image defaults
 
 `src/containertldr/mappings.yaml` only holds defaults for widely used images whose own labels point at the wrong

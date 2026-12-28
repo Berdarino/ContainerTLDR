@@ -24,12 +24,19 @@ MANIFEST_TYPES = ", ".join(
 )
 
 
+MAX_TAG_PAGES = 50  # of a thousand tags each
+
+
 class RegistryError(Exception):
     pass
 
 
 class Unavailable(RegistryError):
     """The registry doesn't have the image, or won't say whether it does."""
+
+
+class NoPlatform(RegistryError):
+    """The image exists, but not for this machine's platform."""
 
 
 @dataclass(frozen=True)
@@ -69,7 +76,7 @@ def pick_platform(manifests: list[dict], platform: str) -> str:
     os_name, arch, *variant = platform.split("/")
     matches = [m for m in manifests if (m["platform"]["os"], m["platform"]["architecture"]) == (os_name, arch)]
     if not matches:
-        raise RegistryError(f"no {platform} image in the index")
+        raise NoPlatform(f"no {platform} image in the index")
     exact = [m for m in matches if m["platform"].get("variant") in variant]
     return (exact or matches)[0]["digest"]
 
@@ -91,6 +98,7 @@ class Registry:
         self.insecure = set(insecure)  # hosts served over plain http, like a local registry:2
         self.http = httpx.Client(headers={"User-Agent": "containertldr"}, timeout=30, transport=transport)
         self._tokens: dict[tuple[str, str], str] = {}
+        self._tags: dict[tuple[str, str], list[str]] = {}
 
     def digest(self, ref: ImageRef) -> str:
         r = self._request("HEAD", ref, f"/manifests/{ref.tag}")
@@ -99,6 +107,23 @@ class Registry:
         # Some registries leave the header out of HEAD responses
         r = self._request("GET", ref, f"/manifests/{ref.tag}")
         return r.headers.get("Docker-Content-Digest") or "sha256:" + hashlib.sha256(r.content).hexdigest()
+
+    def tags(self, ref: ImageRef) -> list[str]:
+        """Every tag of the image, whatever tag ref has. Doesn't count against Docker Hub's pull limit."""
+        key = (ref.host, ref.repo)
+        if key not in self._tags:
+            found, query = [], "n=1000"
+            for _ in range(MAX_TAG_PAGES):
+                r = self._request("GET", ref, f"/tags/list?{query}", accept="application/json")
+                found += r.json().get("tags") or []
+                if not (following := r.links.get("next", {}).get("url")):
+                    break
+                # Only the query is taken from the link, so the token can't be sent anywhere else
+                query = httpx.URL(following).query.decode()
+            else:  # they come in no useful order, so the newest could be among the rest
+                raise RegistryError(f"{ref.name} has too many tags to look for a newer one")
+            self._tags[key] = found
+        return self._tags[key]
 
     def config(self, ref: ImageRef, digest: str, platform: str) -> dict:
         """Config blob (created, config.Labels, config.Env) of the image behind digest, for platform."""

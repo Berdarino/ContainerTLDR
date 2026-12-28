@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<body>
+    <div class="container-fluid">
+      <div class="row justify-content-md-center">
+        <div class="col">
+          <!-- Header -->
+          <nav class="navbar navbar-expand-lg navbar-light bg-light">
+            <a class="navbar-brand p-0" href="/">
+              <img class="logo" src="/media/img/about/press/elephant.png" alt="PostgreSQL Elephant Logo">
+            </a>
+            <input type="checkbox" id="navbar-toggler" aria-controls="pgNavbar" aria-expanded="false" aria-label="Toggle navigation">
+            <label for="navbar-toggler" id="navbar-toggler-label" class="navbar-toggler" tabindex="0"><span class="navbar-toggler-icon"></span></label>
+            <div class="navbar-collapse" id="pgNavbar">
+              <ul class="navbar-nav mr-auto">
+                <li class="nav-item p-2"><a href="/" title="Home">Home</a></li>
+                <li class="nav-item p-2"><a href="/about/" title="About">About</a></li>
+                <li class="nav-item p-2"><a href="/download/" title="Download">Download</a></li>
+                <li class="nav-item p-2"><a href="/docs/" title="Documentation">Documentation</a></li>
+                <li class="nav-item p-2"><a href="/community/" title="Community">Community</a></li>
+                <li class="nav-item p-2"><a href="/developer/" title="Developers">Developers</a></li>
+                <li class="nav-item p-2"><a href="/support/" title="Support">Support</a></li>
+                <li class="nav-item p-2"><a href="/about/donate/" title="Donate">Donate</a></li>
+                <li class="nav-item p-2"><a href="/account/" title="Your account">Your account</a></li>
+              </ul>
+              <form role="search" method="get" action="/search/">
+                <div class="input-group">
+                  <input id="q" name="q" type="text" size="20" maxlength="255" accesskey="s"  class="form-control" placeholder="Search for...">
+                  <span class="input-group-btn">
+                    <button class="btn btn-default" type="submit"><i class="fas fa-search"></i></button>
+                  </span>
+                </div><!-- /input-group -->
+              </form>
+              <form id="form-theme" class="form-inline d-none">
+                <button id="btn-theme" class="btn btn-default ml-1" type="button"></button>
+              </form>
+            </div>
+          </nav>
+        </div>
+      </div>
+      <div class="row justify-content-center pg-shout-box">
+        <div class="col text-white text-center">November 19, 2026: <a href="/about/news/postgresql-19-released-3449/">PostgreSQL 19 Released!</a>
+
+</div>
+      </div>
+    </div>
+    
+<div class="container-fluid margin">
+  <div class="row">
+    <div class="col-lg-2">
+      <div id="pgSideWrap">
+       
+       <div id="pgSideNav">
+         <h2>Quick Links</h2>
+
+         <ul>
+           
+           
+           <li><a href="/docs/">Documentation</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/">Manuals</a>
+            
+             <ul>
+             
+              <li class="last-child"><a href="/docs/manuals/archive/">Archive</a></li>
+             
+             </ul>
+            
+            
+           
+           </li>
+           <li><a href="/docs/release/">Release Notes</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/books/">Books</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/online-resources/">Tutorials &amp; Other Resources</a>
+            
+            
+           
+           </li>
+           <li><a href="/docs/faq/">FAQ</a>
+            
+            
+           
+           </li>
+           <li class="last-child"><a href="https://wiki.postgresql.org">Wiki</a>
+            
+            
+           </li>
+            
+           
+        </ul>
+
+       </div>
+       
+      </div> <!-- pgSideWrap -->
+    </div>
+    <div class="col-lg-10">
+      <div id="pgContentWrap">
+        
+
+
+<div id="release-notes" class="row">
+    <div class="col-md-10">
+      <section>
+        <h1>Release Notes <i class="far fa-file-alt"></i></h1>
+        <h2>
+          PostgreSQL
+          19.0
+        </h2>
+      </section>
+      <div id="docContent">
+        <div class="navheader">
+  <table width="100%" summary="Navigation header">
+    <tr>
+      <th colspan="5" align="center">E.1.&nbsp;Release 19</th>
+    </tr>
+    <tr>
+      <td width="10%" align="left"><a accesskey="p" href="release.html" title="Appendix&nbsp;E.&nbsp;Release Notes">Prev</a>&nbsp;</td>
+      <td width="10%" align="left"><a accesskey="u" href="release.html" title="Appendix&nbsp;E.&nbsp;Release Notes">Up</a></td>
+      <th width="60%" align="center">Appendix&nbsp;E.&nbsp;Release Notes</th>
+      <td width="10%" align="right"><a accesskey="h" href="index.html" title="PostgreSQL 19.0 Documentation">Home</a></td>
+      <td width="10%" align="right">&nbsp;<a accesskey="n" href="release-prior.html" title="E.2.&nbsp;Prior Releases">Next</a></td>
+    </tr>
+  </table>
+  <hr />
+</div>
+<div class="sect1" id="RELEASE-19">
+  <div class="titlepage">
+    <div>
+      <div>
+        <h2 class="title" style="clear: both">E.1.&nbsp;Release 19 <a href="#RELEASE-19" class="id_link">#</a></h2>
+      </div>
+    </div>
+  </div>
+  <div class="toc">
+    <dl class="toc">
+      <dt><span class="sect2"><a href="release-19.html#RELEASE-19-HIGHLIGHTS">E.1.1. Overview</a></span></dt>
+      <dt><span class="sect2"><a href="release-19.html#RELEASE-19-MIGRATION">E.1.2. Migration to Version 19</a></span></dt>
+      <dt><span class="sect2"><a href="release-19.html#RELEASE-19-CHANGES">E.1.3. Changes</a></span></dt>
+      <dt><span class="sect2"><a href="release-19.html#RELEASE-19-ACKNOWLEDGEMENTS">E.1.4. Acknowledgments</a></span></dt>
+    </dl>
+  </div>
+  <p><strong>Release date:&nbsp;</strong>2026-11-19</p>
+  <div class="sect2" id="RELEASE-19-HIGHLIGHTS">
+    <div class="titlepage">
+      <div>
+        <div>
+          <h3 class="title">E.1.1.&nbsp;Overview <a href="#RELEASE-19-HIGHLIGHTS" class="id_link">#</a></h3>
+        </div>
+      </div>
+    </div>
+    <p><span class="productname">PostgreSQL</span> 19 contains many new features and enhancements, including:</p>
+    <div class="itemizedlist">
+      <ul class="itemizedlist" style="list-style-type: disc;">
+        <li class="listitem">
+          <p>New <a class="xref" href="sql-repack.html" title="REPACK"><span class="refentrytitle">REPACK</span></a> command that reclaims disk space and reorganizes table contents, which can improve query performance. <code class="command">REPACK (CONCURRENTLY)</code> allows repacking without blocking reads and writes to the table.</p>
+        </li>
+        <li class="listitem">
+          <p><a class="xref" href="pgplanadvice.html" title="F.30.&nbsp;pg_plan_advice — help the planner get the right plan">pg_plan_advice</a> extension for controlling query planner decisions and <a class="xref" href="pgstashadvice.html" title="F.33.&nbsp;pg_stash_advice — store and automatically apply plan advice">pg_stash_advice</a> extension that applies plan advice automatically based on the query.</p>
+        </li>
+        <li class="listitem">
+          <p>Better performance in many areas, including automatic scaling of the number of I/O worker processes, quicker foreign-key checks, and further planning and execution optimizations.</p>
+        </li>
+        <li class="listitem">
+          <p>Logical replication can now be enabled without a server restart when <a class="xref" href="runtime-config-wal.html#GUC-WAL-LEVEL">wal_level</a> is set to <code class="literal">replica</code>.</p>
+        </li>
+        <li class="listitem">
+          <p>Logical replication of <a class="link" href="logical-replication-sequences.html" title="29.7.&nbsp;Replicating Sequences">sequence values</a>.</p>
+        </li>
+        <li class="listitem">
+          <p>Support for <span class="quote">“<span class="quote">read-your-writes</span>”</span> consistency on standbys via the new <a class="xref" href="sql-wait.html" title="WAIT"><span class="refentrytitle">WAIT</span></a> command.</p>
+        </li>
+        </ul></div>
+ version-list">
+      <section>
+        <h2>Versions</h2>
+      </section>
+      <ul>
+        
+          <li>
+            
+              <strong>
+                19.0
+              </strong>
+            
+          </li>
+        
+      </ul>
+    </div>
+</div>
+
+
+      </div> <!-- pgContentWrap -->
+    </div>
+  </div>
+</div>
+
+    <!-- Footer -->
+    <footer id="footer">
+      <!-- Copyright -->
+      <div class="container">
+        <a href="/about/policies/">Policies</a> |
+        <a href="/about/policies/coc/">Code of Conduct</a> |
+        <a href="/about/">About PostgreSQL</a> |
+        <a href="/about/contact/">Contact</a><br/>
+    </body></html>

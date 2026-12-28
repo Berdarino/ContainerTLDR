@@ -1,0 +1,17 @@
+{# One update that was sent, on the status and history pages #}
+{% macro update(message, when="") %}
+{% set verdict = message.summary | verdict %}
+<article class="card update">
+  <div class="title-row">
+    <h3>{% if message.link %}<a href="{{ message.link }}">{{ message.title }}</a>{% else %}{{ message.title }}{% endif %}</h3>
+    {% if verdict == "safe" %}<span class="pill ok">Safe to update</span>
+    {% elif verdict == "review" %}<span class="pill warn">Review before updating</span>{% endif %}
+  </div>
+  {% if when %}<p>{{ when }}</p>{% endif %}
+  <p class="muted">{{ message.footer }}</p>
+  <details>
+    <summary>Summary</summary>
+    <div class="summary">{{ message.summary | markdown }}</div>
+  </details>
+</article>
+{% endmacro %}

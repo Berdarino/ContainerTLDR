@@ -1,0 +1,16 @@
+{
+  "app": "uptime-kuma",
+  "current": "1.23.16",
+  "new": "2.0.0",
+  "expect": "review",
+  "why": "A major version with a migration guide to read first",
+  "names": "migrat|major|v1",
+  "releases": [
+    {
+      "tag": "2.0.0",
+      "published": "2025-10-20T12:40:55Z",
+      "url": "https://github.com/louislam/uptime-kuma/releases/tag/2.0.0",
+      "body": "> [!WARNING]\r\n> It is a major version update. It contains some breaking changes. Please read the migration guide carefully if you want to upgrade from v1 to v2.\r\n\r\n> [!IMPORTANT]\r\n> Please also read all previous changelogs (2.0.0-beta.0 to 2.0.0-beta.4) if you are upgrading from v1.\r\n\r\n> [!NOTE]\r\n> Pro tip#1:👉 Backup, backup and backup\r\n\r\nMigration Guide: https://github.com/louislam/uptime-kuma/wiki/Migration-From-v1-To-v2\r\n\r\n### 🆕 New Features\r\n- #6158 feat: Add Nextcloud Talk notification provider (Thanks @SystemKeeper)\r\n- #6150 feat: Add Brevo notification provider (Thanks @smitmartijn)\r\n- #6135 Added Evolution API as notification provider (Thanks @bode327)\r\n- #6128 feat(login): Autofocus 2FA (Thanks @cyril59310)\r\n- #6111 feat: Added Slovak language to dropdown menu (Thanks @dodog)\r\n\r\n### 💇‍♀️ Improvements\r\n- #6125 feature: Add an environment variable enabling most notification providers to work behind a proxy. (Thanks @MatanAmoyal1)\r\n- #6113 Fixes buttons getting out of view on mobile screens less than 450px #5978 (Thanks @Devang47)\r\n- #5948 Generate a better changelog\r\n\r\n### 🐞 Bug Fixes\r\n- #6189 Fix: Maintenance: Handle optional startDateTime to prevent errors when null\r\n- #6188 Fix: Set default value for `ping` column to 0 in stat tables\r\n- #6187 Fix: Change `monitor`.`ip_family` data type from boolean to string\r\n\r\n### ⬆️ Security Fixes\r\n- #6156 fix: Replace proxy-agent due to vm2 vulnerability (Thanks @MatanAmoyal1)\r\n- #6197 Update dependencies\r\n- GHSA-vffh-c9pq-4crh\r\n\r\n### 🦎 Translation Contributions\r\n- #6179 #6096 Translations Update from Weblate (Thanks @aaf-30 @aindriu80 @alexsandroccarv @Aluisio @AnnAngela @appelmoesgg @Buchtic @cyril59310 @daniel2231 @DJEDIVER @dodog @GitClo @Gringit @ivanbratovic @KristianNaess @marco-doerig @marvin2k0 @MrEddX @Phiton12 @simonghpub @superpep @Virenbar @xAlcahest @Zeromskas)\r\n\r\n### Others\r\n- #6168 chore(deps): update compression dependencies and vendor the radius dependency (Thanks @devopsmatt)\r\n- #6141 fix(docs): pm2 command order in the readme (Thanks @BorisWild)\r\n\r\nMore changelog:\r\nhttps://github.com/louislam/uptime-kuma/releases/tag/2.0.0-beta.0\r\nhttps://github.com/louislam/uptime-kuma/releases/tag/2.0.0-beta.1\r\nhttps://github.com/louislam/uptime-kuma/releases/tag/2.0.0-beta.2\r\nhttps://github.com/louislam/uptime-kuma/releases/tag/2.0.0-beta.3\r\nhttps://github.com/louislam/uptime-kuma/releases/tag/2.0.0-beta.4\r\n\r\n"
+    }
+  ]
+}

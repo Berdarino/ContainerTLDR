@@ -104,3 +104,10 @@ def test_a_single_platform_image(registry):
 def test_a_tag_the_registry_does_not_have(registry):
     with pytest.raises(Unavailable, match="not found"):
         Registry(insecure=[registry]).digest(parse_ref(f"{registry}/someone/app:nope"))
+
+
+def test_listing_tags(registry):
+    for version in ("1.9.0", "1.10.0", "1.11.0-rc.1"):
+        push_image(registry, "someone/tagged", "amd64", version, tag=version)
+    tags = Registry(insecure=[registry]).tags(parse_ref(f"{registry}/someone/tagged:1.9.0"))
+    assert sorted(tags) == ["1.10.0", "1.11.0-rc.1", "1.9.0"]

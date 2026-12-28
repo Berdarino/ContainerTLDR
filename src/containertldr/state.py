@@ -1,16 +1,19 @@
 import json
 import os
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .versions import parse_version
 
+HISTORY = 100  # deployed updates to keep
+
 
 @dataclass(frozen=True)
 class Entry:
     digest: str  # remote digest last reported
-    version: str | None  # what it was reported as: app version, newest release tag, or branch@commit
+    version: str | None  # what it was reported as: app version, newest release tag, branch@commit, or a newer tag
     at: str
     message: dict | None = None  # title, summary, link and footer of the update as sent; None if nothing was sent
 
@@ -18,6 +21,11 @@ class Entry:
 def state_key(ref: str, image_id: str) -> str:
     """Entries are per reference and running image, because two containers on one tag can run different images."""
     return f"{ref} {image_id}"
+
+
+def tag_key(ref: str) -> str:
+    """The entry for a newer tag. Not per running image: a rebuild of the tag that runs doesn't make it news again."""
+    return f"{ref} newer tag"
 
 
 def same_version(a: str | None, b: str | None) -> bool:
@@ -42,12 +50,14 @@ class State:
         first_run: bool,
         readonly: bool = False,
         errors: set[str] | None = None,
+        history: list[dict] | None = None,
     ):
         self.path = path
         self.entries = entries
         self.first_run = first_run
         self.readonly = readonly  # --dry-run
         self.errors = errors or set()  # error lines already sent, so a lasting problem isn't sent every run
+        self.history = history or []  # messages of updates that have been deployed since, newest first
 
     @classmethod
     def load(cls, path: Path, readonly: bool = False) -> "State":
@@ -55,7 +65,8 @@ class State:
             return cls(path, {}, first_run=True, readonly=readonly)
         data = json.loads(path.read_text())
         entries = {k: Entry(**v) for k, v in data["images"].items()}
-        return cls(path, entries, first_run=False, readonly=readonly, errors=set(data.get("errors", [])))
+        errors, history = set(data.get("errors", [])), data.get("history", [])
+        return cls(path, entries, first_run=False, readonly=readonly, errors=errors, history=history)
 
     def reported(self, key: str, digest: str) -> bool:
         entry = self.entries.get(key)
@@ -75,11 +86,18 @@ class State:
         if self.entries.pop(key, None):
             self.save()
 
-    def keep_only(self, keys: set[str]) -> None:
-        """Drop entries for images that no longer run: the container was removed or redeployed on a newer image."""
-        stale = self.entries.keys() - keys
+    def keep_only(self, keys: set[str], deployed: Callable[[str, Entry], bool] = lambda key, entry: False) -> None:
+        """Drop entries for images that no longer run: the container was removed or redeployed on a newer image.
+
+        deployed says which it was. The updates that were deployed go to the history, with their summaries.
+        """
+        stale = sorted(self.entries.keys() - keys)
+        now = datetime.now(UTC).isoformat(timespec="seconds")
         for key in stale:
-            del self.entries[key]
+            entry = self.entries.pop(key)
+            if entry.message and deployed(key, entry):
+                self.history.insert(0, {**entry.message, "reported": entry.at, "deployed": now})
+        del self.history[HISTORY:]
         if stale:
             self.save()
 
@@ -87,7 +105,7 @@ class State:
         if self.readonly:
             return
         images = {k: asdict(e) for k, e in sorted(self.entries.items())}
-        data = {"version": 1, "images": images, "errors": sorted(self.errors)}
+        data = {"version": 1, "images": images, "errors": sorted(self.errors), "history": self.history}
         tmp = self.path.with_name(self.path.name + ".tmp")
         tmp.write_text(json.dumps(data, indent=2) + "\n")
         os.replace(tmp, self.path)  # atomic, so a crash never leaves half a file

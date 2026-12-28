@@ -23,13 +23,24 @@ def test_builtin_mappings_are_valid():
         (
             "tailscale/tailscale:stable",
             None,
-            Upstream("tailscale/tailscale", None, notes_url="https://tailscale.com/changelog", found_by="mappings"),
+            Upstream(
+                "tailscale/tailscale",
+                None,
+                notes_url="https://tailscale.com/changelog",
+                found_by="mappings",
+                changelog="https://tailscale.com/changelog/index.xml",
+            ),
         ),
         # repo: null stops the guessing, even with a source label
         (
             "docker.io/library/postgres:18-alpine",
             {"org.opencontainers.image.source": "https://github.com/docker-library/postgres"},
-            Upstream(None, "env:PG_VERSION", notes_url="https://www.postgresql.org/docs/release/"),
+            Upstream(
+                None,
+                "env:PG_VERSION",
+                notes_url="https://www.postgresql.org/docs/release/",
+                changelog="https://www.postgresql.org/docs/release/{version}/",
+            ),
         ),
         # Not mapped
         (
@@ -44,7 +55,19 @@ def test_builtin_mappings_are_valid():
         ),
         ("ghcr.io/someone/app:1", None, Upstream("someone/app", found_by="ghcr path")),
         ("ghcr.io/someone/group/app:1", None, Upstream(None)),
-        ("someone/app:1", {"org.opencontainers.image.source": "https://gitlab.com/someone/app"}, Upstream(None)),
+        (
+            "someone/app:1",
+            {"org.opencontainers.image.source": "https://gitlab.com/group/sub/app/-/tree/main"},
+            Upstream("gitlab.com/group/sub/app", found_by="image source label"),
+        ),
+        (
+            "someone/app:1",
+            {"org.opencontainers.image.source": "https://codeberg.org/someone/app"},
+            Upstream("codeberg.org/someone/app", found_by="image source label"),
+        ),
+        # An image can't send us to just any host
+        ("someone/app:1", {"org.opencontainers.image.source": "https://git.lan/someone/app"}, Upstream(None)),
+        ("someone/app:1", {"org.opencontainers.image.source": "https://github.com/someone"}, Upstream(None)),
         ("someone/app:1", None, Upstream(None)),
     ],
 )
@@ -70,9 +93,32 @@ def test_labels_alone_configure_an_unknown_image():
         "containertldr.repo": "me/tool",
         "containertldr.version": "env:TOOL_VERSION",
         "containertldr.commits": "True",
+        "containertldr.newer-tags": "true",
+        "containertldr.changelog": "https://example.com/CHANGELOG.md",
     }
     upstream = resolve(parse_ref("registry.lan/tools/tool:main"), labels, None, MAPPINGS)
-    assert upstream == Upstream("me/tool", "env:TOOL_VERSION", commits=True, found_by="label")
+    assert upstream == Upstream(
+        "me/tool",
+        "env:TOOL_VERSION",
+        commits=True,
+        found_by="label",
+        newer_tags=True,
+        changelog="https://example.com/CHANGELOG.md",
+    )
+
+
+@pytest.mark.parametrize(
+    "value, repo",
+    [
+        ("Radarr/Radarr", "Radarr/Radarr"),
+        ("https://github.com/Radarr/Radarr/", "Radarr/Radarr"),
+        ("https://codeberg.org/forgejo/forgejo.git", "codeberg.org/forgejo/forgejo"),
+        ("gitlab.com/gitlab-org/gitlab-runner", "gitlab.com/gitlab-org/gitlab-runner"),
+        ("https://git.lan/me/tool", "git.lan/me/tool"),
+    ],
+)
+def test_ways_to_write_a_repo(value, repo):
+    assert resolve(parse_ref("me/tool:1"), {"containertldr.repo": value}, None, MAPPINGS).repo == repo
 
 
 def test_fixes_saved_in_the_web_ui():
@@ -92,6 +138,9 @@ def test_fixes_saved_in_the_web_ui():
     [
         ({"containertldr.tag_prefix": "v"}, "unknown label containertldr.tag_prefix"),
         ({"containertldr.version": "APP_VERSION"}, "version should be label, env:NAME or none"),
+        ({"containertldr.repo": "app-server"}, "repo should be owner/name on GitHub"),
+        ({"containertldr.repo": "https://example.com/app"}, "repo should be owner/name on GitHub"),
+        ({"containertldr.changelog": "file:///etc/passwd"}, "changelog should be an address starting with https://"),
     ],
 )
 def test_label_mistakes_are_errors(labels, error):

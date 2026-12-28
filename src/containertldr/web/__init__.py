@@ -24,16 +24,17 @@ from starlette.templating import Jinja2Templates
 
 from ..config import Config, ConfigError, load, read_fixes, read_settings, write_fixes, write_settings
 from ..discovery import Docker, ImageGroup
+from ..forges import repo_url
 from ..heartbeat import overdue
 from ..pipeline import CHECKING, Checker
 from ..prompt import verdict_of
 from ..registry import ImageRef, parse_ref
 from ..resolve import GUESSES, Upstream, image_key, load_mappings, resolve
-from ..state import Entry, State, state_key
+from ..state import Entry, State, state_key, tag_key
 from ..versions import read_version
 from .auth import RequireLogin, page_context, posted, same_password, sent_token, session_key
-from .fixes import FIELDS, LABEL_NAMES, defaults, fix_from, fix_problems, overridden
-from .hooks import SENDERS, Hooks
+from .fixes import FIELDS, LABEL_NAMES, SWITCHES, defaults, fix_from, fix_problems, overridden
+from .hooks import SENDERS, Ask, Hooks
 from .jobs import Jobs, secrets_of, try_docker, try_github, try_llm, try_notify, try_summary
 from .markdown import markdown
 from .settings import form_rows, problems, updated
@@ -52,6 +53,7 @@ class Row:
     upstream: Upstream | None  # None when one of its containertldr.* labels is wrong, see error
     version: str | None
     entry: Entry | None  # there while a newer image is known
+    tag_entry: Entry | None  # the same for a newer tag
     error: str | None = None
 
     @property
@@ -67,7 +69,7 @@ class Row:
         u = self.upstream
         if u is None:
             return True
-        nothing_to_link = u.repo is None and u.notes_url is None
+        nothing_to_link = u.repo is None and u.notes_url is None and u.changelog is None
         no_version = u.version is not None and self.version is None and not u.commits
         return nothing_to_link or no_version or self.guessed
 
@@ -87,6 +89,7 @@ def create_app(
     templates.env.filters["relative"] = _relative
     templates.env.filters["markdown"] = markdown
     templates.env.filters["verdict"] = verdict_of
+    templates.env.filters["repo_url"] = repo_url
     templates.env.globals["version"] = version("containertldr")
     templates.env.globals["static"] = _static
     mappings = load_mappings()
@@ -119,6 +122,10 @@ def create_app(
             "pending": sorted((e for e in entries if e.message), key=lambda e: e.at, reverse=True),
         }
         return templates.TemplateResponse(request, "status.html", context)
+
+    def history(request: Request) -> Response:
+        deployed = State.load(config.data_dir / "state.json", readonly=True).history
+        return templates.TemplateResponse(request, "history.html", {"deployed": deployed, "tz": current().tz})
 
     def containers(request: Request) -> Response:
         in_use = current()
@@ -189,17 +196,18 @@ def create_app(
             "groups": groups,
             "fix": fix,
             "fields": FIELDS,
+            "switches": SWITCHES,
             "label_names": LABEL_NAMES,
             "defaults": defaults(image, groups, mappings),
             "overridden": overridden(groups),
         }
         return templates.TemplateResponse(request, "fix.html", context, status_code=status_code)
 
-    def check_one(image: str) -> None:
+    def check_one(ask: Ask) -> None:
         with CHECKING:
-            result = Checker.from_config(current(), dry_run).run(image)
+            result = Checker.from_config(current(), dry_run).run(ask.image, ask.new_tag)
         counts = f"{result.updates} update(s), {result.rebuilds} rebuild(s), {len(result.errors)} error(s)"
-        log.info("webhook check of %s: %s", image, counts)
+        log.info("webhook check of %s: %s", ask, counts)
 
     hooks = Hooks(check_one) if config.webhook_token else None
 
@@ -209,15 +217,16 @@ def create_app(
         if (read := SENDERS.get(request.path_params["sender"])) is None:
             raise HTTPException(404)
         try:
-            images = read(await request.json())
+            asks = read(await request.json())
         except ValueError as e:  # not JSON, or not what this sender sends
             return PlainTextResponse(str(e), status_code=400)
-        if not images:  # e.g. a sender's own test message, which shouldn't look like a failure there
+        if not asks:  # e.g. a sender's own test message, which shouldn't look like a failure there
             return PlainTextResponse("Nothing to check.")
-        for image in images:
-            hooks.add(image)
-        log.info("webhook from %s: checking %s", request.path_params["sender"], ", ".join(images))
-        return PlainTextResponse(f"Checking {', '.join(images)}.", status_code=202)
+        for ask in asks:
+            hooks.add(ask)
+        checking = ", ".join(map(str, asks))
+        log.info("webhook from %s: checking %s", request.path_params["sender"], checking)
+        return PlainTextResponse(f"Checking {checking}.", status_code=202)
 
     jobs = Jobs()
 
@@ -263,6 +272,7 @@ def create_app(
     static = StaticFiles(directory=HERE / "static")
     routes = [
         Route("/", status),
+        Route("/history", history),
         Route("/containers", containers),
         Route("/settings", settings, methods=["GET", "POST"]),
         Route("/health", health),
@@ -285,13 +295,13 @@ def create_app(
 
 
 def _row(group: ImageGroup, mappings: dict[str, dict], fixes: dict[str, dict], entries: dict[str, Entry]) -> Row:
-    entry = entries.get(state_key(group.ref, group.local.id))
+    entry, tag_entry = entries.get(state_key(group.ref, group.local.id)), entries.get(tag_key(group.ref))
     try:
         # The running image's labels; a check reads the new image's, which nearly always say the same
         upstream = resolve(group.image, group.labels, group.local.config.get("Labels"), mappings, fixes)
     except ValueError as e:
-        return Row(group, None, None, entry, str(e))
-    return Row(group, upstream, read_version(group.local.config, upstream.version), entry)
+        return Row(group, None, None, entry, tag_entry, str(e))
+    return Row(group, upstream, read_version(group.local.config, upstream.version), entry, tag_entry)
 
 
 def _local(iso: str, tz: str) -> str:

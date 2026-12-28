@@ -15,7 +15,8 @@
   "ghcr path": "guessed from the ghcr.io path",
 } %}
 {% if rows %}
-{% set waiting = rows | selectattr("entry") | selectattr("entry.message") | list | length %}
+{% set waiting = (rows | selectattr("entry") | selectattr("entry.message") | list | length)
+  + (rows | selectattr("tag_entry") | selectattr("tag_entry.message") | list | length) %}
 {% set to_fix = rows | selectattr("needs_fix") | list | length %}
 <p class="tally">
   <span class="pill">{{ rows | length }} image{{ "s" if rows | length != 1 }}</span>
@@ -49,11 +50,12 @@
       {% else %}
       <td>
         {% if u.repo %}
-        <a href="https://github.com/{{ u.repo }}">{{ u.repo }}</a>
+        <a href="{{ u.repo | repo_url }}">{{ u.repo }}</a>
         <div class="{{ 'warn' if row.guessed else 'muted' }}">{{ found_by[u.found_by] }}</div>
-        {% elif u.notes_url %}
-        <a href="{{ u.notes_url }}">{{ u.notes_url }}</a>
-        <div class="muted">not on GitHub</div>
+        {% if u.changelog %}<div class="muted">read from its changelog</div>{% endif %}
+        {% elif u.notes_url or u.changelog %}
+        <a href="{{ u.notes_url or u.changelog }}">{{ u.notes_url or u.changelog }}</a>
+        <div class="muted">{{ "read from its changelog" if u.changelog else "only linked to" }}</div>
         {% else %}
         <span class="warn">None found</span>
         {% endif %}
@@ -71,6 +73,8 @@
       {% endif %}
       <td class="newer">
         {% if row.entry and row.entry.message %}<a href="/">Update waiting</a>{% elif row.entry %}<span>Yes</span>{% endif %}
+        {% if row.tag_entry and row.tag_entry.message %}<a href="/">Tag {{ row.tag_entry.version }}</a>
+        {% elif row.tag_entry %}<span>Tag {{ row.tag_entry.version }}</span>{% endif %}
       </td>
     </tr>
     {% else %}

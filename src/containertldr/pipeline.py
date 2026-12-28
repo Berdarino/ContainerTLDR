@@ -2,18 +2,25 @@ import logging
 import threading
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 
+import httpx
+
+from .changelog import Changelogs
 from .config import Config, read_fixes
 from .discovery import Docker, ImageGroup
-from .github import GitHub, GitHubError
+from .forge import ForgeError
+from .forges import Forges
+from .github import GitHub
 from .llm import Ollama, OpenAICompatible, llm_for, summarise
 from .messages import Rebuild, Update
 from .notes import brief_notes, build_notes
 from .notify import Notifier, NotifyError
-from .registry import Registry, RegistryError, Unavailable, parse_ref
+from .registry import NoPlatform, Registry, RegistryError, Unavailable, parse_ref
 from .releases import Release, select_releases
 from .resolve import GUESSES, Upstream, image_key, load_mappings, resolve
-from .state import State, state_key
+from .state import Entry, State, state_key, tag_key
+from .tags import is_newer, newest_tag
 from .versions import parse_version, read_version
 
 log = logging.getLogger(__name__)
@@ -38,6 +45,7 @@ class Change:
     """What changed between the running image and the registry's, before anything is summarised."""
 
     group: ImageGroup
+    key: str  # its entry in the state
     digest: str
     upstream: Upstream
     current: str  # as shown in the title
@@ -46,6 +54,7 @@ class Change:
     releases: list[Release]
     rebuild: bool
     unit: str = "release note"
+    new_tag: str | None = None  # when it's under another tag than the one that runs
 
 
 class Checker:
@@ -62,11 +71,13 @@ class Checker:
         state: State,
         mappings: dict[str, dict],
         fixes: dict[str, dict] | None = None,
+        changelogs: Changelogs | None = None,
     ):
         self.config = config
         self.docker = docker
         self.registry = registry
-        self.github = github
+        self.forges = Forges(github)
+        self.changelogs = changelogs or Changelogs()
         self.llm = llm
         self.notifier = notifier
         self.state = state
@@ -87,40 +98,45 @@ class Checker:
             read_fixes(config.data_dir),
         )
 
-    def run(self, image: str | None = None) -> RunResult:
+    def run(self, image: str | None = None, new_tag: str | None = None) -> RunResult:
         """Check every running image, or only the containers running image (a reference, as a webhook names it).
 
-        A check of one image leaves what's remembered about the others alone.
+        A check of one image leaves what's remembered about the others alone. new_tag is a newer tag of it that the
+        webhook's sender found, which is reported whether or not we were to look for one.
         """
         result = RunResult()
         groups = self.docker.running(self.config.include_label, self.config.exclude_label)
         if image is None:
-            self.state.keep_only({state_key(g.ref, g.local.id) for g in groups})
+            running = {state_key(g.ref, g.local.id) for g in groups} | {tag_key(g.ref) for g in groups}
+            self.state.keep_only(running, lambda key, entry: _deployed(key, entry, groups))
         else:
             wanted = parse_ref(image)
             groups = [g for g in groups if (image_key(g.image.name), g.image.tag) == (image_key(image), wanted.tag)]
         baseline = self.state.first_run and self.config.initial_run == "baseline"
         rebuilds = []
-        for group in groups:
+        looks = [(g, look) for g in groups for look in (self._change, partial(self._newer_tag, named=new_tag))]
+        for group, look in looks:
             try:
-                change = self._change(group)
+                change = look(group)
                 if change is None:
                     continue
-                key = state_key(group.ref, group.local.id)
                 if baseline:
                     log.info("baseline, not reported: %s %s -> %s", group.ref, change.current, change.new)
-                    self.state.record(key, change.digest, change.version)
+                    self.state.record(change.key, change.digest, change.version)
                     result.baselined += 1
                 elif change.rebuild:
                     rebuilds.append(change)
                 else:
                     update = self._message(change)
                     self.notifier.update(update)
-                    self.state.record(key, change.digest, change.version, _sent(update))  # only once it's been sent
+                    # only once it's been sent
+                    self.state.record(change.key, change.digest, change.version, _sent(update))
                     result.updates += 1
             except Exception as e:  # one broken image must never stop the others
-                log.warning("%s: %s", group.ref, _describe(e), exc_info=log.isEnabledFor(logging.DEBUG))
-                result.errors.append(f"{', '.join(group.containers)}: {_describe(e)}")
+                error = f"{', '.join(group.containers)}: {_describe(e)}"
+                if error not in result.errors:  # both looks can fail for the same reason
+                    log.warning("%s: %s", group.ref, _describe(e), exc_info=log.isEnabledFor(logging.DEBUG))
+                    result.errors.append(error)
 
         self._report_rebuilds(rebuilds, result)
         self._report_errors(result.errors, every_image=image is None)
@@ -133,19 +149,22 @@ class Checker:
         if group is None:
             raise ValueError(f"no running container called {container}")
         upstream = resolve(group.image, group.labels, group.local.config.get("Labels"), self.mappings, self.fixes)
-        if not upstream.repo:
-            raise ValueError(f"no GitHub repo known for {container}, set containertldr.repo or fix it in the web UI")
-        stable = [
-            r
-            for r in self.github.releases(upstream.repo, datetime.now(UTC))
-            if not r.prerelease
-            and r.tag.startswith(upstream.tag_prefix)
-            and parse_version(r.tag.removeprefix(upstream.tag_prefix))
-        ]
-        recent = sorted(stable, key=lambda r: r.published)[-4:]
+        if upstream.repo:
+            stable = [
+                r
+                for r in self.forges.releases(upstream.repo, datetime.now(UTC))
+                if not r.prerelease
+                and r.tag.startswith(upstream.tag_prefix)
+                and parse_version(r.tag.removeprefix(upstream.tag_prefix))
+            ]
+            recent = sorted(stable, key=lambda r: r.published)[-4:]
+        elif upstream.changelog:
+            recent = self.changelogs.latest(upstream.changelog, 4)
+        else:
+            raise ValueError(f"no repo known for {container}, set containertldr.repo or fix it in the web UI")
         if len(recent) < 2:
-            raise ValueError(f"{upstream.repo} doesn't have enough releases to test with")
-        change = Change(group, "", upstream, recent[0].tag, recent[-1].tag, None, recent[1:], rebuild=False)
+            raise ValueError(f"{upstream.repo or upstream.changelog} doesn't have enough releases to test with")
+        change = Change(group, "", "", upstream, recent[0].tag, recent[-1].tag, None, recent[1:], rebuild=False)
         self.notifier.update(replace(self._message(change), test=True))
 
     def _change(self, group: ImageGroup) -> Change | None:
@@ -179,23 +198,23 @@ class Checker:
             if self.state.reported_version(key, new):
                 return self._quietly(key, digest, new)
             if old_rev == new_rev:
-                return Change(group, digest, upstream, current, new, new, [], rebuild=True)
-            commits = self.github.compare(upstream.repo, old_rev, new_rev)
+                return Change(group, key, digest, upstream, current, new, new, [], rebuild=True)
+            commits = self.forges.compare(upstream.repo, old_rev, new_rev)
             rebuild = not commits.body
-            return Change(group, digest, upstream, current, new, new, [commits], rebuild, unit="commit")
+            return Change(group, key, digest, upstream, current, new, new, [commits], rebuild, unit="commit")
 
         if cur_v is not None and new_v is not None:
             if self.state.reported_version(key, new):  # e.g. LinuxServer's weekly rebuild of an update already sent
                 return self._quietly(key, digest, new)
             if cur_v == new_v:
-                return Change(group, digest, upstream, current, new, new, [], rebuild=True)
+                return Change(group, key, digest, upstream, current, new, new, [], rebuild=True)
 
         releases = []
         if upstream.repo:
-            found = self.github.releases(upstream.repo, since)
+            found = self.forges.releases(upstream.repo, since)
             releases = select_releases(found, current, new, since, until, upstream.tag_prefix)
         if cur_v is not None and new_v is not None:
-            return Change(group, digest, upstream, current, new, new, releases, rebuild=False)
+            return Change(group, key, digest, upstream, current, new, new, releases, rebuild=False)
 
         # No usable versions: go by the releases published between the two builds
         newest = releases[-1].tag if releases else None
@@ -203,6 +222,7 @@ class Checker:
             return self._quietly(key, digest, newest)
         return Change(
             group,
+            key,
             digest,
             upstream,
             current=f"{group.image.tag} built {since:%Y-%m-%d}",
@@ -212,25 +232,73 @@ class Checker:
             rebuild=not releases,
         )
 
+    def _newer_tag(self, group: ImageGroup, named: str | None = None) -> Change | None:
+        """A newer version under another tag, like postgres:19 while postgres:18 runs.
+
+        Only looked for when the container asks for it (containertldr.newer-tags), or for the tag a webhook named.
+        """
+        local = group.local
+        upstream = resolve(group.image, group.labels, local.config.get("Labels"), self.mappings, self.fixes)
+        if named:
+            tag = None if is_newer(named, group.image.tag) is False else named
+        elif upstream.newer_tags:
+            try:
+                tag = newest_tag(group.image.tag, self.registry.tags(group.image))
+            except Unavailable:
+                if not local.built_here:
+                    raise
+                tag = None
+        else:
+            tag = None
+        if tag is None or tag == group.image.tag:
+            return None
+        key = tag_key(group.ref)
+        reported = self.state.entries.get(key)
+        if reported and reported.version and (tag == reported.version or is_newer(tag, reported.version) is False):
+            return None
+
+        image = replace(group.image, tag=tag)
+        digest = self.registry.digest(image)
+        try:
+            remote = self.registry.config(image, digest, local.platform)
+        except NoPlatform:  # often it just hasn't been pushed yet, so there's nothing to report until it is
+            log.debug("skipping %s:%s: not there for %s", image.name, tag, local.platform)
+            return None
+        remote_config = remote.get("config") or {}
+        upstream = resolve(group.image, group.labels, remote_config.get("Labels"), self.mappings, self.fixes)
+        current, new = read_version(local.config, upstream.version), read_version(remote_config, upstream.version)
+        cur_v, new_v = parse_version(current), parse_version(new)
+        if cur_v is None or new_v is None or cur_v >= new_v:
+            # Not known, or not the app's: images can inherit the label from Ubuntu. The tags say it as well
+            current, new = group.image.tag, tag
+
+        releases = []
+        if upstream.repo:
+            since, until = local.created, datetime.fromisoformat(remote["created"])
+            found = self.forges.releases(upstream.repo, since)
+            releases = select_releases(found, current, new, since, until, upstream.tag_prefix)
+        return Change(group, key, digest, upstream, current, new, tag, releases, rebuild=False, new_tag=tag)
+
     def _quietly(self, key: str, digest: str, version: str | None) -> None:
         """Remember a new digest without reporting it: the change it carries was reported already."""
         self.state.record(key, digest, version, self.state.entries[key].message)  # it's still the update that's waiting
 
     def _message(self, change: Change) -> Update:
-        group, upstream, releases = change.group, change.upstream, change.releases
+        group, upstream = change.group, change.upstream
+        releases, unit = self._notes(change)
         notes = build_notes(releases, self.config.notes_max_chars)
-        count = len(releases[0].body.splitlines()) if change.unit == "commit" else notes.count
-        counted = f"{count} {change.unit}{'' if count == 1 else 's'}"
+        counted = _counted(releases, notes.count, unit)
         link = releases[-1].url if releases else upstream.notes_url
 
         if notes.body_chars < MIN_NOTES_CHARS:
             link = upstream.notes_url or link  # Tailscale's releases are empty; its changelog lives elsewhere
             summary = "No detailed release notes for this change" + (", see the link above." if link else ".")
-            footer = "No usable release notes on GitHub"
+            footer = "No usable release notes found"
         elif self.llm is None:
-            summary, footer = brief_notes(releases), f"{counted}, not summarised"
+            summary, footer = brief_notes(releases), f"{_counted(releases, len(releases), unit)}, not summarised"
         else:
-            result = summarise(self.llm, ", ".join(group.containers), change.current, change.new, notes.text)
+            app = ", ".join(group.containers)
+            result = summarise(self.llm, app, change.current, change.new, notes.text, partial=notes.truncated)
             summary = result.text
             if result.error:
                 log.warning("no summary for %s: %s", group.ref, result.error)
@@ -239,9 +307,48 @@ class Checker:
                 footer = f"Summarised by {result.model} from {counted}"
                 if notes.truncated:
                     footer += ", shortened to fit"
+        if link and not link.startswith(("https://", "http://")):  # it can come from a feed, and ends up in a page
+            link = None
         if upstream.found_by in GUESSES:
             footer += f" · repo {upstream.repo} guessed from the {upstream.found_by}"
-        return Update(group.containers, group.ref, group.stacks, change.current, change.new, summary, link, footer)
+        return Update(
+            group.containers,
+            group.ref,
+            group.stacks,
+            change.current,
+            change.new,
+            summary,
+            link,
+            footer,
+            new_tag=change.new_tag,
+        )
+
+    def _notes(self, change: Change) -> tuple[list[Release], str]:
+        """What to summarise and what to call it: the releases, or their sections in a changelog.
+
+        A changelog that was set comes first. Without one, the repo's own is tried when its releases say next to
+        nothing, as when each only links to it.
+        """
+        releases, upstream = change.releases, change.upstream
+        said = build_notes(releases, self.config.notes_max_chars).body_chars
+        if change.unit == "commit" or not (upstream.changelog or upstream.repo):
+            return releases, change.unit
+        if not upstream.changelog and said >= MIN_NOTES_CHARS * max(len(releases), 1):
+            return releases, change.unit
+        try:
+            url, page = upstream.changelog, None
+            if not url:
+                if not (file := self.forges.changelog(upstream.repo)):
+                    return releases, change.unit
+                url, page = file
+            tags = [r.tag.removeprefix(upstream.tag_prefix) for r in releases]
+            sections = self.changelogs.between(url, change.current, change.new, tags, page)
+        except (ForgeError, httpx.HTTPError, ValueError) as e:  # the update still gets reported
+            log.warning("no changelog for %s: %s", change.group.ref, _describe(e))
+            return releases, change.unit
+        if not upstream.changelog and sum(len(r.body) for r in sections) <= said:
+            return releases, change.unit
+        return (sections, "changelog section") if sections else (releases, change.unit)
 
     def _report_errors(self, errors: list[str], every_image: bool = True) -> None:
         """Send the errors that weren't sent before. One that clears up and later comes back is sent again."""
@@ -266,8 +373,27 @@ class Checker:
                 result.errors.append(f"rebuilt images: {e}")
                 return  # not recorded, so they're tried again next run
         for c in changes:
-            self.state.record(state_key(c.group.ref, c.group.local.id), c.digest, c.version)
+            self.state.record(c.key, c.digest, c.version)
         result.rebuilds += len(changes)
+
+
+def _counted(releases: list[Release], count: int, unit: str) -> str:
+    """What the summary is made from: "3 release notes", or "21 of 30 release notes" when not all of them fit."""
+    if unit == "commit":
+        count = total = len(releases[0].body.splitlines())
+    else:
+        total = len(releases)
+    of = "" if count == total else f" of {total}"
+    return f"{count}{of} {unit}{'' if total == 1 else 's'}"
+
+
+def _deployed(key: str, entry: Entry, groups: list[ImageGroup]) -> bool:
+    """Whether an entry whose image no longer runs was deployed, rather than its container being removed."""
+    ref = key.partition(" ")[0]
+    if key != tag_key(ref):
+        return any(g.ref == ref for g in groups)  # the same tag, on another image now
+    name, tag = parse_ref(ref).name, entry.version or ""
+    return any(g.image.name == name and (g.image.tag == tag or is_newer(g.image.tag, tag)) for g in groups)
 
 
 def _sent(update: Update) -> dict:
@@ -277,6 +403,6 @@ def _sent(update: Update) -> dict:
 
 def _describe(e: Exception) -> str:
     # Our own errors are written to be read; for anything else the type helps
-    if isinstance(e, (RegistryError, GitHubError, NotifyError, ValueError)):
+    if isinstance(e, (RegistryError, ForgeError, NotifyError, ValueError)):
         return str(e)
     return f"{type(e).__name__}: {e}"

@@ -1,0 +1,26 @@
+[
+ {
+  "name": ".air.toml",
+  "type": "file",
+  "download_url": "https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/.air.toml",
+  "html_url": "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/.air.toml"
+ },
+ {
+  "name": "Makefile",
+  "type": "file",
+  "download_url": "https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/Makefile",
+  "html_url": "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/Makefile"
+ },
+ {
+  "name": "README.md",
+  "type": "file",
+  "download_url": "https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/README.md",
+  "html_url": "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/README.md"
+ },
+ {
+  "name": "RELEASE-NOTES.md",
+  "type": "file",
+  "download_url": "https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/RELEASE-NOTES.md",
+  "html_url": "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/RELEASE-NOTES.md"
+ }
+]

@@ -9,10 +9,11 @@ from .versions import parse_version
 @dataclass(frozen=True)
 class Release:
     tag: str
-    published: datetime
+    published: datetime | None  # None if it's from a changelog that gives no date
     body: str
     url: str
     prerelease: bool = False
+    partial: bool = False  # body isn't all there was to say, as with more commits than are fetched
 
 
 def select_releases(

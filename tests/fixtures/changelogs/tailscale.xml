@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+    <channel>
+        <title>Changelog on Tailscale</title>
+        <link>https://tailscale.com/changelog/</link>
+        <description>Recent changelog entries on Tailscale</description>
+        <lastBuildDate>Mon, 28 Dec 2026 02:13:50 GMT</lastBuildDate>
+        <docs>https://validator.w3.org/feed/docs/rss2.html</docs>
+        <generator>tailscale.com</generator>
+        <language>en-US</language>
+        <copyright>© 2026 Tailscale Inc. All rights reserved.</copyright>
+        <atom:link href="https://tailscale.com/changelog/index.xml" rel="self" type="application/rss+xml"/>
+        <item>
+            <title>Tailscale v1.106.7</title>
+            <link>https://tailscale.com/changelog/#2026-12-16-client</link>
+            <guid>changelog:2026-12-16-client</guid>
+            <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+            <description>&lt;h5&gt;Android&lt;/h5&gt;
+&lt;ul&gt;
+&lt;li&gt;Fixed: An issue that prevented the Android app from starting is resolved.&lt;/li&gt;
+&lt;/ul&gt;
+</description>
+        </item>
+        <item>
+            <title>Log streaming integration with Google SecOps</title>
+            <link>https://tailscale.com/changelog/#2026-12-16-service</link>
+            <guid>changelog:2026-12-16-google-secops-logstreaming</guid>
+            <pubDate>Wed, 16 Dec 2026 00:00:00 GMT</pubDate>
+            <description>&lt;ul&gt;
+&lt;li&gt;New: Tailscale &lt;a href=&quot;/docs/features/logging/log-streaming#network-log-streaming&quot;&gt;network flow logs&lt;/a&gt; and &lt;a href=&quot;/docs/features/logging/log-streaming#configuration-log-streaming&quot;&gt;configuration audit logs&lt;/a&gt; can be streamed to &lt;a href=&quot;https://cloud.google.com/security/products/security-operations&quot;&gt;Google Security Operations (SecOps)&lt;/a&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+</description>
+        </item>
+        <item>
+            <title>Tailscale v1.106.6</title>
+            <link>https://tailscale.com/changelog/#2026-12-14-client</link>
+            <guid>changelog:2026-12-14-client</guid>
+            <pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate>
+            <description>&lt;h5&gt;All Platforms&lt;/h5&gt;
+&lt;ul&gt;
+&lt;li&gt;Fixed: An issue causing MagicSock to report an error on IPv4-only networks is resolved.&lt;/li&gt;
+&lt;/ul&gt;
+</description>
+        </item>
+        <item>
+            <title>Tailscale v1.106.5</title>
+            <link>https://tailscale.com/changelog/#2026-12-11-client</link>
+            <guid>changelog:2026-12-11-client</guid>
+            <pubDate>Fri, 11 Dec 2026 00:00:00 GMT</pubDate>
+            <description>&lt;h5&gt;All Platforms&lt;/h5&gt;
+&lt;ul&gt;
+&lt;li&gt;New: &lt;a href=&quot;/docs/reference/tailscale-cli#status&quot;&gt;&lt;code&gt;tailscale status --json&lt;/code&gt;&lt;/a&gt; reports &lt;code&gt;&quot;LastProtocol&quot;: &quot;wg-v1-ts-pqh-v1&quot;&lt;/code&gt; if the most recent connection to a peer used &lt;a href=&quot;https://csrc.nist.gov/pubs/fips/203/final&quot;&gt;ML-KEM-768&lt;/a&gt; (&lt;a href=&quot;https://github.com/noiseprotocol/noise_hfs_spec/blob/025f0f60cb3b94ad75b68e3a4158b9aac234f8cb/output/noise_hfs.pdf&quot;&gt;Noise IKhfs&lt;/a&gt;), including after a session ends.&lt;/li&gt;
+&lt;li&gt;Fixed: An issue where a node could route traffic as a connector without enforcing &lt;a href=&quot;/docs/features/tailnet-lock&quot;&gt;Tailnet Lock&lt;/a&gt; signing checks is resolved.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h5&gt;Windows&lt;/h5&gt;
+&lt;ul&gt;
+&lt;li&gt;Fixed: An issue that caused the Windows client GUI to crash on exit, including when it closed during an upgrade, is resolved.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h5&gt;macOS&lt;/h5&gt;
+&lt;ul&gt;
+&lt;li&gt;Changed: The &lt;a href=&quot;/docs/concepts/macos-variants#standalone-variant&quot;&gt;macOS standalone version&lt;/a&gt; no longer supports &lt;a href=&quot;/docs/reference/tailscale-cli#serve&quot;&gt;&lt;code&gt;tailscale serve&lt;/code&gt;&lt;/a&gt; for Unix sockets or paths.&lt;/li&gt;
+&lt;li&gt;Fixed: The &lt;a href=&quot;/docs/concepts/macos-variants#standalone-variant&quot;&gt;macOS standalone version&lt;/a&gt; supports read-only CLI access for non-admins and full access for users designated as the operator.&lt;/li&gt;
+&lt;/ul&gt;
+</description>
+        </item>
+        <item>
+            <title>Tailscale container image v1.106.5</title>
+            <link>https://tailscale.com/changelog/#2026-12-11-service</link>
+            <guid>changelog:2026-12-11-container</guid>
+            <pubDate>Fri, 11 Dec 2026 00:00:00 GMT</pubDate>
+            <description>&lt;p&gt;A new release of the Tailscale container image is available. You can download it from &lt;a href=&quot;https://hub.docker.com/r/tailscale/tailscale&quot;&gt;Docker Hub&lt;/a&gt; or from our &lt;a href=&quot;https://github.com/tailscale/tailscale/pkgs/container/tailscale&quot;&gt;GitHub Packages registry&lt;/a&gt;.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Changed: Tailscale container images use Alpine 3.24 as their base image, which addresses the following vulnerabilities: CVE-2026-107494, CVE-2026-121482, CVE-2026-84786, CVE-2026-88823, CVE-2026-107493, CVE-2026-140044, CVE-2026-84785, CVE-2026-88822.&lt;/li&gt;
+&lt;/ul&gt;
+</description>
+        </item>
+        <item>
+            <title>Tailscale Kubernetes Operator v1.106.5</title>
+            <link>https://tailscale.com/changelog/#2026-12-11-service</link>
+            <guid>changelog:2026-12-11-kubernetes-operator</guid>
+            <pubDate>Fri, 11 Dec 2026 00:00:00 GMT</pubDate>
+            <description>&lt;p&gt;A new release of the &lt;a href=&quot;/docs/kubernetes-operator&quot;&gt;Tailscale Kubernetes Operator&lt;/a&gt; is available. For guidance on installing and updating, refer to our &lt;a href=&quot;/docs/kubernetes-operator/install-operator&quot;&gt;installation instructions&lt;/a&gt;.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Changed: Tailscale container images use Alpine 3.24 as their base image, which addresses the following vulnerabilities: CVE-2026-107494, CVE-2026-121482, CVE-2026-84786, CVE-2026-88823, CVE-2026-107493, CVE-2026-140044, CVE-2026-84785, CVE-2026-88822.&lt;/li&gt;
+&lt;/ul&gt;
+</description>
+        </item>
+    </channel>
+</rss>

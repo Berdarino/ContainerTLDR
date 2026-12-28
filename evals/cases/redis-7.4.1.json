@@ -1,0 +1,15 @@
+{
+  "app": "redis",
+  "current": "7.4.0",
+  "new": "7.4.1",
+  "expect": "safe",
+  "why": "Security fixes only",
+  "releases": [
+    {
+      "tag": "7.4.1",
+      "published": "2024-10-02T19:07:35Z",
+      "url": "https://github.com/redis/redis/releases/tag/7.4.1",
+      "body": "Upgrade urgency SECURITY: See security fixes below.\r\n\r\n### Security fixes\r\n\r\n* (CVE-2024-31449) Lua library commands may lead to stack overflow and potential RCE\r\n* (CVE-2024-31227) Potential Denial-of-service due to malformed ACL selectors\r\n* (CVE-2024-31228) Potential Denial-of-service due to unbounded pattern matching\r\n"
+    }
+  ]
+}

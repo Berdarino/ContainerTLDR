@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from containertldr.notes import brief_notes, build_notes, clean_body
 from containertldr.releases import Release
 
@@ -160,3 +162,52 @@ def test_brief_notes_newest_first_without_headings():
             "- two",
         ]
     )
+
+
+def test_a_cut_keeps_breaking_changes_and_security_fixes():
+    body = (
+        "- a new feature\n" * 2000
+        + "## Breaking changes\n- config.yml moved to /config\n## Other\n- CVE-2026-1234\n- tidying"
+    )
+    notes = build_notes([rel("v3.0.0", "2026-10-01", body)], 18000)
+    assert notes.truncated and len(notes.text) <= 18000
+    assert notes.text.startswith("## v3.0.0 (2026-10-01)\n- a new feature")  # still says what's new
+    assert "[...]\n## Breaking changes\n- config.yml moved to /config\n[...]\n- CVE-2026-1234\n[...]" in notes.text
+    assert "tidying" not in notes.text
+
+
+def test_a_dropped_release_keeps_its_breaking_changes():
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    releases = [Release("v2.0.0", start, "BREAKING: migrate the database first\n" + "- old\n" * 300, "")]
+    releases += [Release(f"v2.{i}.0", start + timedelta(days=i), "- fix\n" * 600, "") for i in range(1, 30)]
+    notes = build_notes(releases, 18000)
+    assert notes.text.startswith("## v2.0.0 (2026-01-01)\nBREAKING: migrate the database first\n\n## v2.")
+    assert "- old" not in notes.text and "## v2.29.0" in notes.text
+    assert len(notes.text) <= 18000 and notes.truncated
+    assert notes.count == notes.text.count("## ") < 30
+
+
+@pytest.mark.parametrize("budget", [300, 1000, 5000, 18000])
+def test_never_longer_than_the_budget(budget):
+    bodies = [
+        "x" * 30000,
+        "- breaking: " + "y" * 5000,
+        "- removed support for z\n\n- fix\n" * 900,
+        "- security fix\n" * 40,
+    ]
+    releases = [rel(f"v1.{i}", f"2026-10-0{i + 1}", body) for i, body in enumerate(bodies)]
+    assert len(build_notes(releases, budget).text) <= budget
+
+
+def test_what_is_only_a_link_says_nothing():
+    link = "See https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/17.0.5.md"
+    assert build_notes([rel("v17.0.5", "2026-12-23", link)] * 5, 18000).body_chars < 20
+
+
+def test_more_commits_than_fetched_counts_as_cut():
+    release = Release("aaaaaaa...bbbbbbb", datetime(2026, 10, 1, tzinfo=UTC), "- fix", "", partial=True)
+    assert build_notes([release], 18000).truncated
+
+
+def test_changelog_sections_without_a_date():
+    assert build_notes([Release("18.7", None, "Fixes", "")], 18000).text == "## 18.7\nFixes"

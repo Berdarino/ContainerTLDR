@@ -20,6 +20,7 @@
       {% if logged_in is not defined or logged_in %}
       <nav>
         <a href="/"{% if here == "/" %} aria-current="page"{% endif %}>Status</a>
+        <a href="/history"{% if here == "/history" %} aria-current="page"{% endif %}>History</a>
         <a href="/containers"{% if here.startswith("/containers") %} aria-current="page"{% endif %}>Containers</a>
         <a href="/settings"{% if here.startswith("/settings") %} aria-current="page"{% endif %}>Settings</a>
       </nav>

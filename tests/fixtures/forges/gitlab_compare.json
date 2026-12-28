@@ -1,0 +1,25 @@
+{
+ "web_url": "https://gitlab.com/gitlab-org/gitlab-runner/-/compare/ac67aaa2fe686ce261e945a0268d085a256c77b8...e8bd9673fbbb899b3d57382dde7dabf68e5d9d53",
+ "commits": [
+  {
+   "title": "Install upstream git-lfs in the Ubuntu runner and helper images",
+   "created_at": "2026-12-14T13:41:49.000+00:00"
+  },
+  {
+   "title": "Merge branch 'base-images-0-0-69-backport-19-5' into '19-5-stable'",
+   "created_at": "2026-12-14T13:41:50.000+00:00"
+  },
+  {
+   "title": "Remove the Kubernetes deploy trigger from Runner pipelines",
+   "created_at": "2026-12-15T23:22:45.000+00:00"
+  },
+  {
+   "title": "Merge branch 'remove-kubernetes-deploy-trigger-backport-19-5' into '19-5-stable'",
+   "created_at": "2026-12-15T23:22:45.000+00:00"
+  },
+  {
+   "title": "Update CHANGELOG for v19.5.6",
+   "created_at": "2026-12-16T06:37:37.000+00:00"
+  }
+ ]
+}

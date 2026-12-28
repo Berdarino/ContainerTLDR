@@ -33,11 +33,11 @@ would do anyway, shown greyed out.</p>
         <div class="muted">{{ help }}</div>
       </td>
       <td>
-        {% if name == "commits" %}
-        <select id="commits" name="commits">
-          <option value="">default ({{ defaults.commits }})</option>
+        {% if name in switches %}
+        <select id="{{ name }}" name="{{ name }}">
+          <option value="">default ({{ defaults[name] }})</option>
           {% for choice in ("true", "false") %}
-          <option{% if fix.commits == choice %} selected{% endif %}>{{ choice }}</option>
+          <option{% if fix[name] == choice %} selected{% endif %}>{{ choice }}</option>
           {% endfor %}
         </select>
         {% else %}

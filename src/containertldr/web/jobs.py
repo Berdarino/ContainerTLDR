@@ -7,7 +7,8 @@ import httpx
 
 from ..config import Config
 from ..discovery import Docker
-from ..github import GitHub, GitHubError
+from ..forge import ForgeError
+from ..github import GitHub
 from ..llm import llm_for, summarise
 from ..notify import Notifier, NotifyError
 from ..pipeline import Checker
@@ -97,7 +98,7 @@ def try_summary(config: Config, container: str) -> str:
     """What --test does: a [TEST] summary of the container's last few releases, sent to the notification targets."""
     try:
         Checker.from_config(config).test(container)
-    except (ValueError, GitHubError, NotifyError) as e:  # ours, and written to be read as they are
+    except (ValueError, ForgeError, NotifyError) as e:  # ours, and written to be read as they are
         raise Failed(str(e)) from e
     return f"Sent a [TEST] summary of {container}'s last few releases to the notification targets."
 

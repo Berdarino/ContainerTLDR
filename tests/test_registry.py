@@ -232,3 +232,37 @@ def test_rate_limits_are_not_unavailable():
     with pytest.raises(RegistryError) as error:
         Registry(transport=responding(httpx.Response(429))).digest(RADARR)
     assert not isinstance(error.value, Unavailable)
+
+
+def test_tags_over_several_pages():
+    requests = []
+    link = '</v2/linuxserver/radarr/tags/list?last=b&n=1000>; rel="next"'
+    transport = responding(
+        httpx.Response(200, json={"tags": ["a", "b"]}, headers={"Link": link}),
+        httpx.Response(200, json={"tags": ["c"]}),
+        requests=requests,
+    )
+    registry = Registry(transport=transport)
+    assert registry.tags(RADARR) == registry.tags(RADARR) == ["a", "b", "c"]  # fetched once
+    assert [str(r.url) for r in requests] == [
+        "https://ghcr.io/v2/linuxserver/radarr/tags/list?n=1000",
+        "https://ghcr.io/v2/linuxserver/radarr/tags/list?last=b&n=1000",
+    ]
+
+
+def test_the_next_page_stays_on_the_registry():
+    requests = []
+    link = '<https://elsewhere.example/v2/x/tags/list?last=b>; rel="next"'
+    pages = [
+        httpx.Response(200, json={"tags": ["a"]}, headers={"Link": link}),
+        httpx.Response(200, json={"tags": None}),
+    ]
+    assert Registry(transport=responding(*pages, requests=requests)).tags(RADARR) == ["a"]
+    assert {r.url.host for r in requests} == {"ghcr.io"}
+
+
+def test_too_many_tags(monkeypatch):
+    monkeypatch.setattr("containertldr.registry.MAX_TAG_PAGES", 2)
+    page = httpx.Response(200, json={"tags": ["a"]}, headers={"Link": '</v2/x/tags/list?last=a>; rel="next"'})
+    with pytest.raises(RegistryError, match="too many tags"):
+        Registry(transport=responding(page, page)).tags(RADARR)

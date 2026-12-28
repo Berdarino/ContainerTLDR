@@ -83,13 +83,18 @@ def llm_for(config: Config, transport: httpx.BaseTransport | None = None) -> Oll
     return None
 
 
-def summarise(llm: Ollama | OpenAICompatible, app: str, current: str, new: str, notes: str) -> Summary:
-    """Summary of the notes. Never raises: if the model is down the update still gets reported, without a summary."""
+def summarise(
+    llm: Ollama | OpenAICompatible, app: str, current: str, new: str, notes: str, partial: bool = False
+) -> Summary:
+    """Summary of the notes. Never raises: if the model is down the update still gets reported, without a summary.
+
+    partial says that the notes had to be shortened, which rules out "Safe to update".
+    """
     try:
         reply = llm.complete(build_messages(app, current, new, notes))
     except (httpx.HTTPError, LookupError, TypeError, ValueError) as e:  # down, timed out, or an odd response
         return Summary(UNAVAILABLE, error=f"{type(e).__name__}: {e}")
-    text = clean_reply(reply or "")
+    text = clean_reply(reply or "", partial)
     if not text:
         return Summary(UNAVAILABLE, error="empty reply")
     return Summary(text, llm.model)

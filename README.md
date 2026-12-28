@@ -42,12 +42,16 @@ An optional [web UI](#web-ui) keeps the summaries of the updates you haven't dep
 2. For each image it asks the registry for the tag's current digest. That's a HEAD request, which doesn't count
    against Docker Hub's pull limit.
 3. When the digest has changed, it reads the app version from the running image and the new one (the
-   `org.opencontainers.image.version` label or an environment variable), finds the upstream GitHub repo, and
-   collects every release note in between.
+   `org.opencontainers.image.version` label or an environment variable), finds the upstream repo on GitHub, GitLab
+   or Codeberg, and collects every release note in between. If the releases say next to nothing, it reads the
+   project's changelog instead.
 4. An LLM summarises them, and the summary goes to Discord or any of the services
    [Apprise](https://github.com/caronc/apprise) supports (ntfy, Telegram, Gotify, Slack, email and many more).
 5. It remembers what it reported, so each update is reported once. A weekly rebuild of an update you've already
    been told about stays quiet. Problems are reported once too, and again only if they clear up and come back.
+
+Notes that are too long for the model are shortened, but their breaking changes and security fixes are kept in. An
+update whose notes were shortened never gets "Safe to update", because the model didn't see all of them.
 
 ## Quick start
 
@@ -115,11 +119,13 @@ container:
 | Label | |
 |---|---|
 | `containertldr.enable=false` | Skip this container |
-| `containertldr.repo` | The GitHub repo with the release notes, as `owner/name` |
+| `containertldr.repo` | The repo with the release notes: `owner/name` on GitHub, or the address of a GitLab, Codeberg, Forgejo or Gitea repo, like `https://codeberg.org/owner/name` |
 | `containertldr.version` | Where the image keeps its app version: `label` (`org.opencontainers.image.version`, the default), `env:NAME`, or `none` to go by the images' build dates |
 | `containertldr.tag-prefix` | Only count release tags starting with this, for repos that release several things |
-| `containertldr.notes-url` | Link to send when there are no release notes on GitHub |
+| `containertldr.changelog` | Read the release notes from this address instead: a text or Markdown file, a web page or an RSS feed, with a heading per version. For a page per version, put `{version}` in it; the page above has to link to them |
+| `containertldr.notes-url` | Link to send when no release notes are found |
 | `containertldr.commits=true` | The image is built from a branch: summarise the commits between the two builds |
+| `containertldr.newer-tags=true` | Also report [newer versions under another tag](#newer-tags) |
 
 For example, an app from a repo that also releases other packages, with its version in an environment variable:
 
@@ -135,10 +141,35 @@ services:
 The [web UI](#web-ui) can set the same fields for an image, for every container that runs it, without touching
 the compose file. A label still wins over that.
 
+A self-hosted repo counts as GitLab when its host starts with `gitlab.`, and as Forgejo or Gitea otherwise. Labels
+that are built into an image work too, except that they can't name a changelog or a host other than GitHub: images
+come from anyone, and that address could be on your own network.
+
 Without a label, the repo comes from a fix made in the web UI, then from a short list of built-in defaults for
 popular images whose own labels point at the wrong place (LinuxServer's, for example), then from the image's
 `org.opencontainers.image.source` label, then from its `ghcr.io/owner/name` path. When the repo was guessed, the
 notification says so, and the web UI highlights it.
+
+## Newer tags
+
+Normally only the tag you run is checked: running `postgres:18`, you hear about 18.7 but not about 19. To hear about
+those as well, label the container:
+
+```yaml
+services:
+  db:
+    image: postgres:18
+    labels:
+      containertldr.newer-tags: true
+```
+
+The notification then names the tag, like `postgres: 18.7 → 19.0 (new tag 19)`, and summarises everything in between.
+To update, change the tag in your compose file.
+
+- Only the newest tag is reported, once, and only if it's written the same way: `8.2-alpine` goes to `8.4-alpine`, not
+  to `8.4` or `8.4.1-alpine`. Pre-releases only count if you run one. Tags like `latest` have nothing newer.
+- It's off by default, so that pinned tags don't set off a burst of messages.
+- Updates of the tag you run are still reported on their own.
 
 ## Web UI
 
@@ -147,6 +178,8 @@ UI:
 
 - Status: when the last check ran, what it found and its errors, when the next one is due, and the updates that
   were reported but aren't deployed yet, with their summaries.
+- History: the updates you've deployed since, with their summaries, for when something broke after one. The last 100
+  are kept.
 - Containers: how the next check will read each running image: where its release notes come from and how that was
   found, its version, and the `containertldr.*` labels in effect. Rows where the repo was guessed, or where no
   repo or version was found, are highlighted. Those probably need a label or a fix.
@@ -214,8 +247,8 @@ In Dockhand, add an Apprise channel with the URL above (`jsons://` for https) an
 - A webhook is answered at once. The check, and the summary, follow one image at a time, and never alongside a
   scheduled check.
 - It's an ordinary check of that image, so an update is still reported only once, whichever noticed it first.
-- Only the tag you run is checked. A notice about a newer tag, like What's Up Docker's semver updates, finds
-  nothing new.
+- When What's Up Docker reports a newer tag, that tag is summarised, with or without the
+  [`newer-tags`](#newer-tags) label. From the others, a notice about a tag you don't run finds nothing new.
 - Webhooks don't use the web UI's login, only the token. Prefer a header to `?token=`, since a URL can end up in a
   reverse proxy's log.
 
@@ -248,8 +281,9 @@ problem.
 
 ## Limitations
 
-- Release notes come from GitHub only, for now.
-- Only the tag you run is checked. Running `postgres:18`, you won't hear about `postgres:19`.
+- Release notes come from GitHub, GitLab, Codeberg and other Forgejo or Gitea servers, or from a changelog. Private
+  repos outside GitHub aren't supported.
+- Only the tag you run is checked, unless you ask for [newer tags](#newer-tags).
 - Registry logins from credential helpers aren't supported.
 - A summary is only as good as the release notes and the model. For updates that matter, read the notes too.
 

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_update.html" import update with context %}
+{% block title %}History{% endblock %}
+{% block main %}
+<h2>Deployed{% if deployed %} <span class="count">{{ deployed | length }}</span>{% endif %}</h2>
+<p class="muted">Reported updates whose container has been moved to a newer image since, for when something broke after
+one. The time is that of the check that noticed.</p>
+{% for message in deployed %}
+{{ update(message, "Deployed by " ~ message.deployed | local(tz) ~ " (" ~ message.deployed | relative ~ ")") }}
+{% else %}
+<p class="empty muted">Nothing yet. An update moves here from the status page once it's deployed.</p>
+{% endfor %}
+{% endblock %}

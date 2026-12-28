@@ -18,9 +18,9 @@ from containertldr.config import Config, load, read_fixes, read_settings
 from containertldr.discovery import ImageGroup, LocalImage
 from containertldr.pipeline import RunResult
 from containertldr.registry import parse_ref
-from containertldr.state import Entry, State, state_key
+from containertldr.state import Entry, State, state_key, tag_key
 from containertldr.web import create_app
-from containertldr.web.hooks import Hooks
+from containertldr.web.hooks import Ask, Hooks
 from containertldr.web.jobs import Failed, Jobs, try_github, try_llm, try_notify, try_summary
 from containertldr.web.markdown import markdown
 
@@ -241,8 +241,8 @@ def hooked(monkeypatch):
         def from_config(cls, config, dry_run=False):
             return cls()
 
-        def run(self, image=None):
-            images.append(image)
+        def run(self, image=None, new_tag=None):
+            images.append(f"{image} -> {new_tag}" if new_tag else image)
             return RunResult()
 
     monkeypatch.setattr(web, "Checker", FakeChecker)
@@ -287,7 +287,11 @@ def test_diun_and_wud_webhooks(tmp_path, monkeypatch):
     assert c.post("/hooks/wud", json=wud[1], headers=bearer).status_code == 202  # one container
     assert c.post("/hooks/wud", json=wud, headers=bearer).status_code == 202  # batch mode
     expected = ["docker.io/jellyfin/jellyfin:latest", "lscr.io/linuxserver/radarr:latest"]
-    expected += ["homeassistant/home-assistant:2024.6.4", "lscr.io/linuxserver/radarr:latest", "library/redis:8"]
+    expected += [
+        "homeassistant/home-assistant:2024.6.4 -> 2024.6.5",
+        "lscr.io/linuxserver/radarr:latest",
+        "library/redis:8",
+    ]
     assert wait_for(images, 5) == expected
     assert c.post("/hooks/wud", json={"rollback": True}, headers=bearer).status_code == 400
 
@@ -318,20 +322,20 @@ def test_the_dockhand_webhook(tmp_path, monkeypatch):
 def test_webhook_checks_queue_up():
     checked, go = [], threading.Event()
 
-    def check(image):
-        checked.append(image)
-        if image == "broken":
+    def check(ask):
+        checked.append(ask.image)
+        if ask.image == "broken":
             raise RuntimeError("Docker went away")
         go.wait(5)
 
     hooks = Hooks(check)
-    hooks.add("redis:8")
+    hooks.add(Ask("redis:8"))
     wait_for(checked, 1)  # running now, so it's no longer waiting
-    assert hooks.add("jellyfin/jellyfin:latest") and not hooks.add("jellyfin/jellyfin:latest")
-    assert hooks.add("redis:8")  # again: a newer image may have come out since its check started
+    assert hooks.add(Ask("jellyfin/jellyfin:latest")) and not hooks.add(Ask("jellyfin/jellyfin:latest"))
+    assert hooks.add(Ask("redis:8"))  # again: a newer image may have come out since its check started
     go.set()
-    hooks.add("broken")
-    hooks.add(RADARR)
+    hooks.add(Ask("broken"))
+    hooks.add(Ask(RADARR))
     assert wait_for(checked, 5) == ["redis:8", "jellyfin/jellyfin:latest", "redis:8", "broken", RADARR]
 
 
@@ -590,7 +594,7 @@ def test_a_bad_fix_is_not_saved(tmp_path):
     response = c.post(f"/containers/{APP}", data={"csrf": csrf(c.get(f"/containers/{APP}")), **form})
     assert response.status_code == 400 and read_fixes(tmp_path) == {}
     text = html.unescape(response.text)
-    assert "The repo should be owner/name, like Radarr/Radarr, not 'app-server'" in text
+    assert "containertldr.repo should be owner/name on GitHub" in text and "not 'app-server'" in text
     assert "containertldr.version should be label, env:NAME or none, not 'APP_VERSION'" in text
     assert "The notes URL should start with https://" in text
     assert 'name="repo" value="app-server"' in response.text  # what was typed stays
@@ -648,3 +652,57 @@ def test_a_new_password_logs_everyone_out(tmp_path):
     changed = client(tmp_path, web_password="a new one")
     changed.cookies = session
     assert changed.get("/", follow_redirects=False).status_code == 303
+
+
+def test_the_history(tmp_path):
+    assert "Nothing yet." in client(tmp_path).get("/history").text
+    state = State(tmp_path / "state.json", {}, first_run=False)
+    state.history = [
+        {**sent("⬆️ radarr: 6.4.4 → 6.4.5", link="https://r"), "reported": "2026-10-18T04:31:00+00:00"}
+        | {"deployed": "2026-10-20T04:31:00+00:00"}
+    ]
+    state.save()
+    page = client(tmp_path, tz="Europe/London").get("/history").text
+    assert '<a href="https://r">⬆️ radarr: 6.4.4 → 6.4.5</a>' in page
+    assert "Deployed by 2026-10-20 05:31 (" in page and '<span class="pill ok">Safe to update</span>' in page
+    assert "radarr" not in client(tmp_path).get("/").text  # no longer waiting
+
+
+def test_the_history_needs_the_login(tmp_path):
+    response = client(tmp_path, web_password=PASSWORD).get("/history", follow_redirects=False)
+    assert response.status_code == 303
+
+
+def test_a_newer_tag_on_the_pages(tmp_path):
+    entry = Entry("sha256:new", "19", "2026-10-20T04:31:00+00:00", sent("⬆️ db: 18.7 → 19.0 (new tag 19)"))
+    State(tmp_path / "state.json", {tag_key("postgres:18"): entry}, first_run=False).save()
+    c = client(tmp_path, FakeDocker([group("postgres:18", env=["PG_VERSION=18.7"])]))
+    page = c.get("/containers").text
+    assert '<a href="/">Tag 19</a>' in page and "1 update waiting" in page
+    assert "read from its changelog" in page
+    assert "(new tag 19)" in c.get("/").text
+
+
+def test_a_repo_on_another_forge(tmp_path):
+    source = {"org.opencontainers.image.source": "https://codeberg.org/someone/app", VERSION: "1.0"}
+    page = client(tmp_path, FakeDocker([group("someone/app:latest", source)])).get("/containers").text
+    assert '<a href="https://codeberg.org/someone/app">codeberg.org/someone/app</a>' in page
+
+
+def test_asking_for_newer_tags_in_the_web_ui(tmp_path):
+    c = logged_in(tmp_path, docker=FakeDocker([group(f"{APP}:latest")]), env=environment(tmp_path))
+    page = c.get(f"/containers/{APP}")
+    assert '<select id="newer_tags" name="newer_tags">' in page.text and "default (false)" in page.text
+    c.post(f"/containers/{APP}", data={"csrf": csrf(page), "newer_tags": "true"})
+    assert read_fixes(tmp_path) == {APP: {"newer_tags": "true"}}
+
+
+def test_wud_tags_are_checked(tmp_path, monkeypatch):
+    images = hooked(monkeypatch)
+    c = client(tmp_path, webhook_token=TOKEN)
+    container = json.loads((HOOKS / "wud.json").read_text())[0]
+    for tag in ("../../other/manifests/x", None, container["image"]["tag"]["value"]):
+        container["result"] = {"tag": tag}
+        assert c.post(f"/hooks/wud?token={TOKEN}", json=container).status_code == 202
+    assert wait_for(images, 1)[0] == "homeassistant/home-assistant:2024.6.4"
+    assert not any("->" in image for image in images)

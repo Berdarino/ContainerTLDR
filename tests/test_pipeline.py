@@ -3,16 +3,17 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
+from containertldr.changelog import Changelogs
 from containertldr.config import Config
 from containertldr.discovery import ImageGroup, LocalImage
 from containertldr.llm import UNAVAILABLE
 from containertldr.messages import Rebuild
 from containertldr.notify import NotifyError
 from containertldr.pipeline import Checker
-from containertldr.registry import RegistryError, Unavailable, parse_ref
+from containertldr.registry import NoPlatform, RegistryError, Unavailable, parse_ref
 from containertldr.releases import Release
 from containertldr.resolve import load_mappings
-from containertldr.state import State, state_key
+from containertldr.state import State, state_key, tag_key
 
 REPLY = "**Breaking / action needed:** None mentioned\n**Verdict:** Safe to update"
 NOTES = "- Fixed import of movies with special characters in the title\n" * 5
@@ -63,7 +64,7 @@ class FakeDocker:
 class FakeRegistry:
     def __init__(self, images):
         self.images = images  # "name:tag" -> (digest, config), or an exception to raise
-        self.configs = []
+        self.configs, self.listed = [], []
 
     def digest(self, image):
         return self._find(image)[0]
@@ -71,6 +72,10 @@ class FakeRegistry:
     def config(self, image, digest, platform):
         self.configs.append(image.name)
         return self._find(image)[1]
+
+    def tags(self, image):
+        self.listed.append(image.name)
+        return [ref.rpartition(":")[2] for ref in self.images if ref.rpartition(":")[0] == image.name]
 
     def _find(self, image):
         found = self.images[f"{image.name}:{image.tag}"]
@@ -82,6 +87,7 @@ class FakeRegistry:
 class FakeGitHub:
     def __init__(self, releases, compare):
         self.repos, self.compared, self.calls = releases, compare, []
+        self.files = {}  # repo -> its changelog's raw address and page
 
     def releases(self, repo, since):
         self.calls.append(repo)
@@ -90,6 +96,9 @@ class FakeGitHub:
     def compare(self, repo, base, head):
         self.calls.append(f"{repo} {base[:7]}...{head[:7]}")
         return self.compared
+
+    def changelog(self, repo):
+        return self.files.get(repo)
 
 
 class FakeLLM:
@@ -135,6 +144,7 @@ class Homelab:
         self.notifier = FakeNotifier()
         self.config = Config(notify_urls=["discord://1/a"], **config)
         self.fixes = {}
+        self.pages = {}  # address -> the changelog there
 
     def checker(self):
         args = (
@@ -146,8 +156,13 @@ class Homelab:
             State.load(self.path),
             load_mappings(),
             self.fixes,
+            Changelogs(httpx.MockTransport(self.page)),
         )
         return Checker(self.config, *args)
+
+    def page(self, request):
+        text = self.pages.get(str(request.url))
+        return httpx.Response(404) if text is None else httpx.Response(200, text=text)
 
     def check(self):
         return self.checker().run()
@@ -158,6 +173,7 @@ class Homelab:
 
 
 def radarr_lab(tmp_path, new="6.4.5.10720-ls320", **kwargs):
+    tmp_path.mkdir(exist_ok=True)
     groups = [group(RADARR, {VERSION: "6.4.4.10685-ls318"})]
     return Homelab(tmp_path, groups, {RADARR: remote("sha256:new", {VERSION: new})}, RADARR_RELEASES, **kwargs)
 
@@ -352,7 +368,7 @@ def test_empty_release_notes_link_to_the_changelog_instead(tmp_path):
         {"tailscale/tailscale:latest": remote("sha256:new")},
         {"tailscale/tailscale": [empty]},
     )
-    lab.check()
+    lab.check()  # its changelog can't be read here either
     update = lab.notifier.updates[0]
     assert update.link == "https://tailscale.com/changelog"
     assert update.summary == "No detailed release notes for this change, see the link above."
@@ -424,3 +440,203 @@ def test_test_mode(tmp_path):
     assert lab.registry.configs == [] and lab.state.entries == {}
     with pytest.raises(ValueError, match="no running container called sonarr"):
         lab.checker().test("sonarr")
+
+
+def test_notes_that_were_cut_are_never_safe(tmp_path):
+    lab = radarr_lab(tmp_path, notes_max_chars=250)
+    lab.check()
+    update = lab.notifier.updates[0]
+    assert update.summary.endswith("Review before updating, the release notes were too long to read in full")
+    assert update.footer == "Summarised by qwen3:8b from 1 release note, shortened to fit"
+
+
+def test_the_footer_says_how_many_releases_fit(tmp_path):
+    lab = radarr_lab(tmp_path, new="6.4.9", notes_max_chars=2000)
+    fixes = "- Fixed something small in the interface\n" * 40
+    lab.github.repos = {
+        "Radarr/Radarr": [Release(f"v6.4.{i}.20000", day(f"2026-10-0{i}"), fixes, "https://x") for i in range(5, 9)]
+    }
+    lab.registry.images[RADARR] = remote("sha256:new", {VERSION: "6.4.8.20000"})
+    lab.check()
+    assert lab.notifier.updates[0].footer == "Summarised by qwen3:8b from 2 of 4 release notes, shortened to fit"
+
+    without_model = radarr_lab(tmp_path / "brief", new="6.4.9", notes_max_chars=2000, llm=None)
+    without_model.github.repos, without_model.registry.images = lab.github.repos, lab.registry.images
+    without_model.check()
+    assert without_model.notifier.updates[0].footer == "4 release notes, not summarised"  # a few lines of each
+
+
+CHANGELOG = f"# Changelog\n\n## 2.1.0 - 2026-10-01\n{NOTES}\n## 2.0.0 - 2026-08-01\n- Rewritten\n"
+
+
+def test_the_repo_changelog_when_releases_only_link_to_it(tmp_path):
+    app = "ghcr.io/someone/app:latest"
+    link = Release(
+        "v2.1.0", day("2026-10-01"), "See https://github.com/someone/app/blob/main/CHANGELOG.md", "https://r"
+    )
+    images = {app: remote("sha256:new", {VERSION: "2.1.0"})}
+    lab = Homelab(tmp_path, [group(app, {VERSION: "2.0.0"})], images, {"someone/app": [link]})
+    lab.github.files["someone/app"] = (
+        "https://raw.example/CHANGELOG.md",
+        "https://github.com/someone/app/CHANGELOG.md",
+    )
+    lab.pages["https://raw.example/CHANGELOG.md"] = CHANGELOG
+    lab.check()
+    update = lab.notifier.updates[0]
+    assert update.summary == REPLY and update.link == "https://github.com/someone/app/CHANGELOG.md"
+    assert update.footer.startswith("Summarised by qwen3:8b from 1 changelog section")
+
+
+def test_a_changelog_set_by_label(tmp_path):
+    labels = {"containertldr.changelog": "https://example.com/changes"}
+    images = {"someone/app:1": remote("sha256:new", {VERSION: "2.1.0"})}
+    lab = Homelab(tmp_path, [group("someone/app:1", {VERSION: "2.0.0"}, container_labels=labels)], images)
+    lab.pages["https://example.com/changes"] = CHANGELOG
+    lab.check()
+    assert (lab.notifier.updates[0].summary, lab.notifier.updates[0].link) == (REPLY, "https://example.com/changes")
+
+
+def test_a_changelog_that_fails_still_reports_the_update(tmp_path):
+    labels = {"containertldr.changelog": "https://example.com/gone"}
+    images = {"someone/app:1": remote("sha256:new", {VERSION: "2.1.0"})}
+    lab = Homelab(tmp_path, [group("someone/app:1", {VERSION: "2.0.0"}, container_labels=labels)], images)
+    assert (lab.check().updates, lab.check().errors) == (1, [])
+    assert lab.notifier.updates[0].summary == "No detailed release notes for this change."
+
+
+def test_a_link_from_a_feed_has_to_be_a_web_address(tmp_path):
+    release = Release("v6.4.5.10720", day("2026-10-10"), NOTES, "javascript:alert(1)")
+    lab = radarr_lab(tmp_path)
+    lab.github.repos = {"Radarr/Radarr": [release]}
+    lab.check()
+    assert lab.notifier.updates[0].link is None
+
+
+def test_test_mode_with_only_a_changelog(tmp_path):
+    lab = Homelab(tmp_path, [group("eclipse-mosquitto:2")], {})
+    lab.pages["https://mosquitto.org/ChangeLog.txt"] = CHANGELOG
+    lab.checker().test("eclipse-mosquitto")
+    assert lab.notifier.updates[0].title == "[TEST] ⬆️ eclipse-mosquitto: 2.0.0 → 2.1.0"
+
+
+NEWER = {"containertldr.newer-tags": "true"}
+
+
+def redis_lab(tmp_path, labels=NEWER, **kwargs):
+    """redis:8.2 is up to date, and redis:8.4 has come out."""
+    images = {
+        "redis:8.2": remote("sha256:old"),
+        "redis:8.4": remote("sha256:r84", env=["REDIS_VERSION=8.4.0"]),
+        "redis:8.4-alpine": remote("sha256:alpine"),
+    }
+    releases = {"redis/redis": [Release("8.4.0", day("2026-10-10"), NOTES, "https://github.com/redis/redis/8.4.0")]}
+    groups = [group("redis:8.2", env=["REDIS_VERSION=8.2.1"], container_labels=labels)]
+    return Homelab(tmp_path, groups, images, releases, **kwargs)
+
+
+def test_a_newer_tag_is_reported_once(tmp_path):
+    lab = redis_lab(tmp_path)
+    assert lab.check().updates == 1
+    update = lab.notifier.updates[0]
+    assert update.title == "⬆️ redis: 8.2.1 → 8.4.0 (new tag 8.4)"
+    assert update.summary == REPLY
+    assert lab.state.entries[tag_key("redis:8.2")].version == "8.4"
+    assert lab.check().updates == 0 and lab.registry.configs == ["redis"]
+
+    # A rebuild of 8.2 that's then deployed doesn't make 8.4 news again
+    lab.registry.images["redis:8.2"] = remote("sha256:rebuilt", env=["REDIS_VERSION=8.2.1"])
+    assert (lab.check().rebuilds, len(lab.notifier.updates)) == (1, 1)
+    rebuilt = lab.docker.groups[0]
+    local = LocalImage(
+        "sha256:id-2", frozenset({"sha256:rebuilt"}), rebuilt.local.config, day("2026-10-15"), "linux/amd64"
+    )
+    lab.docker.groups = [ImageGroup("redis:8.2", rebuilt.image, local, ["redis"], [], NEWER)]
+    assert lab.check().updates == 0
+
+    lab.registry.images["redis:8.6"] = remote("sha256:r86", env=["REDIS_VERSION=8.6.0"])
+    assert lab.check().updates == 1
+
+
+def test_newer_tags_are_only_looked_for_when_asked(tmp_path):
+    lab = redis_lab(tmp_path, labels={})
+    assert lab.check().updates == 0 and lab.registry.listed == []
+
+
+def test_a_newer_tag_is_part_of_the_baseline(tmp_path):
+    lab = redis_lab(tmp_path, first_run=True)
+    assert lab.check().baselined == 1
+    assert lab.check().updates == 0 and lab.notifier.updates == []
+
+
+def test_a_newer_tag_a_webhook_names(tmp_path):
+    lab = redis_lab(tmp_path, labels={})
+    assert lab.checker().run("redis:8.2", "8.4").updates == 1  # without the label: its sender was asked to look
+    assert lab.checker().run("redis:8.2", "8.4").updates == 0
+    assert lab.checker().run("redis:8.2", "8.0").updates == 0  # older than what runs
+    assert lab.check().updates == 0
+    assert tag_key("redis:8.2") in lab.state.entries  # a scheduled check keeps it
+
+
+def test_a_newer_tag_without_this_platform_waits(tmp_path):
+    lab = redis_lab(tmp_path)
+    pushed = lab.registry.config
+    lab.registry.config = lambda *args: (_ for _ in ()).throw(NoPlatform("no linux/arm64 image in the index"))
+    assert (lab.check().updates, lab.check().errors) == (0, [])
+    lab.registry.config = pushed
+    assert lab.check().updates == 1
+
+
+def test_an_inherited_version_label_gives_way_to_the_tags(tmp_path):
+    ubuntu = {VERSION: "24.04"}
+    images = {
+        "ghcr.io/someone/app:v2.1.0": remote("sha256:old"),
+        "ghcr.io/someone/app:v2.2.0": remote("sha256:n", ubuntu),
+    }
+    releases = {
+        "someone/app": [
+            Release(t, day(d), NOTES, "https://r") for t, d in (("v2.2.0", "2026-10-01"), ("v2.1.0", "2026-08-01"))
+        ]
+    }
+    groups = [group("ghcr.io/someone/app:v2.1.0", ubuntu, container_labels=NEWER)]
+    lab = Homelab(tmp_path, groups, images, releases)
+    lab.check()
+    assert lab.notifier.updates[0].title == "⬆️ app: v2.1.0 → v2.2.0 (new tag)"
+    assert "from 1 release note" in lab.notifier.updates[0].footer
+
+
+def deploy(lab, ref, digest):
+    old = lab.docker.groups[0]
+    local = LocalImage("sha256:id-new", frozenset({digest}), old.local.config, day("2026-10-15"), "linux/amd64")
+    lab.docker.groups = [ImageGroup(ref, parse_ref(ref), local, old.containers, old.stacks, old.labels)]
+
+
+def test_a_deployed_update_goes_to_the_history(tmp_path):
+    lab = radarr_lab(tmp_path)
+    lab.check()
+    deploy(lab, RADARR, "sha256:new")
+    lab.check()
+    assert lab.state.entries == {}
+    assert [(h["title"], h["summary"]) for h in lab.state.history] == [(lab.notifier.updates[0].title, REPLY)]
+
+
+def test_a_deployed_newer_tag_goes_to_the_history(tmp_path):
+    lab = redis_lab(tmp_path)
+    lab.check()
+    deploy(lab, "redis:8.4", "sha256:r84")
+    lab.check()
+    assert [h["title"] for h in lab.state.history] == ["⬆️ redis: 8.2.1 → 8.4.0 (new tag 8.4)"]
+
+
+def test_a_removed_container_leaves_no_history(tmp_path):
+    lab = radarr_lab(tmp_path)
+    lab.check()
+    lab.docker.groups = []
+    lab.check()
+    assert (lab.state.entries, lab.state.history) == ({}, [])
+
+
+def test_a_problem_with_both_looks_is_one_error(tmp_path):
+    lab = redis_lab(tmp_path)
+    lab.registry.images["redis:8.2"] = RegistryError("rate limit reached")
+    lab.registry.tags = lambda image: (_ for _ in ()).throw(RegistryError("rate limit reached"))
+    assert lab.check().errors == ["redis: rate limit reached"]

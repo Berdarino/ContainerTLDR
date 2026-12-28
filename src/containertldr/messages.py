@@ -23,10 +23,18 @@ class Update:
     link: str | None
     footer: str
     test: bool = False
+    new_tag: str | None = None  # when the update is under another tag, which takes a change to the compose file
 
     @property
     def title(self) -> str:
-        return f"{'[TEST] ' if self.test else ''}⬆️ {', '.join(self.containers)}: {self.current} → {self.new}"
+        title = f"{'[TEST] ' if self.test else ''}⬆️ {', '.join(self.containers)}: {self.current} → {self.new}"
+        if not self.new_tag:
+            return title
+        return f"{title} (new tag{'' if self.new_tag == self.new else ' ' + self.new_tag})"
+
+    @property
+    def shown_image(self) -> str:
+        return f"{self.image} → {self.new_tag}" if self.new_tag else self.image
 
 
 @dataclass(frozen=True)
@@ -40,7 +48,7 @@ def discord_update(update: Update) -> dict:
     footer = _cut(update.footer, FOOTER_MAX)
     fields = [
         {"name": "Stack", "value": _cut(", ".join(update.stacks) or "-", FIELD_MAX), "inline": True},
-        {"name": "Image", "value": _cut(update.image, FIELD_MAX), "inline": True},
+        {"name": "Image", "value": _cut(update.shown_image, FIELD_MAX), "inline": True},
     ]
     # Everything in an embed shares one limit; the summary gets what's left
     room = EMBED_MAX - len(title) - len(footer) - sum(len(f["name"]) + len(f["value"]) for f in fields)
@@ -76,7 +84,7 @@ def plain_update(update: Update) -> tuple[str, str]:
     lines = [_defuse(update.summary), ""]
     if update.link:
         lines.append(update.link)
-    lines += [f"Stack: {', '.join(update.stacks) or '-'} · Image: {update.image}", update.footer]
+    lines += [f"Stack: {', '.join(update.stacks) or '-'} · Image: {update.shown_image}", update.footer]
     return update.title, "\n".join(lines)
 
 

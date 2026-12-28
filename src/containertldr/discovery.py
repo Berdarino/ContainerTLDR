@@ -1,4 +1,5 @@
 import logging
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -69,6 +70,7 @@ class Docker:
                 log.debug("skipping %s: no registry digest, probably built locally", ref)
                 continue
             labels = [c["Config"].get("Labels") or {} for c in containers]
+            image_labels = local.config.get("Labels") or {}
             groups.append(
                 ImageGroup(
                     ref=ref,
@@ -76,7 +78,12 @@ class Docker:
                     local=local,
                     containers=sorted(c["Name"].lstrip("/") for c in containers),
                     stacks=sorted({lb[COMPOSE_PROJECT] for lb in labels if COMPOSE_PROJECT in lb}),
-                    labels={k: v for lb in labels for k, v in lb.items() if k.startswith(LABEL_PREFIX)},
+                    labels={
+                        k: v
+                        for lb in labels
+                        for k, v in lb.items()
+                        if k.startswith(LABEL_PREFIX) and _may_set(k, v, image_labels)
+                    },
                 )
             )
         return groups
@@ -98,6 +105,16 @@ class Docker:
         r = self.http.get(path)
         r.raise_for_status()
         return r.json()
+
+
+def _may_set(key: str, value: str, image_labels: dict[str, str]) -> bool:
+    """A container also has its image's labels. Images come from anyone, so theirs can't name a host to read from:
+    it could be one on the user's own network."""
+    if image_labels.get(key) != value:
+        return True
+    if key == LABEL_PREFIX + "repo":
+        return re.fullmatch(r"[\w-]+/[\w.-]+", value) is not None  # on GitHub
+    return key != LABEL_PREFIX + "changelog"
 
 
 def _wanted(labels: dict[str, str], include: str | None, exclude: str | None) -> bool:
