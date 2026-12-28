@@ -9,6 +9,7 @@ from ..config import INITIAL_RUNS, LOG_LEVELS, PREFIX, PROVIDERS, Config, Config
 @dataclass(frozen=True)
 class Field:
     name: str  # the Config field, which is also its key in settings.json
+    title: str
     help: str = ""
     secret: bool = False
     choices: tuple[str, ...] = ()
@@ -43,35 +44,60 @@ class Field:
 # The README's configuration table, minus what only the environment can set
 GROUPS = {
     "Notifications": [
-        Field("notify_urls", "Apprise URLs, separated by commas or new lines. Discord webhooks get embeds", True),
-        Field("notify_rebuilds", 'Send the grouped "rebuilt images" message', choices=("true", "false")),
+        Field(
+            "notify_urls",
+            "Notification URLs",
+            "Apprise URLs, separated by commas or new lines. Discord webhooks get embeds",
+            True,
+        ),
+        Field(
+            "notify_rebuilds",
+            "Report Rebuilt Images",
+            'Send the grouped "rebuilt images" message',
+            choices=("true", "false"),
+        ),
     ],
     "LLM": [
-        Field("llm_provider", "none sends the first lines of each release instead of a summary", choices=PROVIDERS),
-        Field("llm_url", "For openai_compat, the base URL including /v1"),
-        Field("llm_model"),
-        Field("llm_api_key", "For hosted OpenAI-compatible APIs", True),
-        Field("llm_num_ctx", "Ollama's context size"),
-        Field("notes_max_chars", "How much release-note text goes to the model at most"),
+        Field(
+            "llm_provider",
+            "Provider",
+            "none sends the first lines of each release instead of a summary",
+            choices=PROVIDERS,
+        ),
+        Field("llm_url", "Server URL", "For openai_compat, the base URL including /v1"),
+        Field("llm_model", "Model"),
+        Field("llm_api_key", "API Key", "For hosted OpenAI-compatible APIs", True),
+        Field("llm_num_ctx", "Context Size", "Ollama's context size"),
+        Field("notes_max_chars", "Release Notes Limit", "How much release-note text goes to the model at most"),
     ],
     "Schedule": [
-        Field("schedule", "When to check, as a cron expression"),
-        Field("tz", "Timezone for the schedule"),
-        Field("initial_run", "What the first run does with updates that are already pending", choices=INITIAL_RUNS),
+        Field("schedule", "Check Schedule", "When to check, as a cron expression"),
+        Field("tz", "Timezone", "Timezone for the schedule"),
+        Field(
+            "initial_run",
+            "First Run",
+            "What the first run does with updates that are already pending",
+            choices=INITIAL_RUNS,
+        ),
     ],
     "GitHub": [
-        Field("github_token", "Raises GitHub's limit from 60 to 5000 requests an hour. It needs no scopes", True),
+        Field(
+            "github_token",
+            "Access Token",
+            "Raises GitHub's limit from 60 to 5000 requests an hour. It needs no scopes",
+            True,
+        ),
     ],
     "Docker": [
-        Field("docker_host", "Or tcp://socket-proxy:2375"),
-        Field("insecure_registries", "Registries to reach over plain http, comma-separated"),
+        Field("docker_host", "Docker Host", "Or tcp://socket-proxy:2375"),
+        Field("insecure_registries", "Insecure Registries", "Registries to reach over plain http, comma-separated"),
     ],
     "Filters": [
-        Field("include_label", "Only check containers with this label (key or key=value)"),
-        Field("exclude_label", "Never check containers with this label"),
+        Field("include_label", "Include Label", "Only check containers with this label (key or key=value)"),
+        Field("exclude_label", "Exclude Label", "Never check containers with this label"),
     ],
     "Advanced": [
-        Field("log_level", choices=LOG_LEVELS),
+        Field("log_level", "Log Level", choices=LOG_LEVELS),
     ],
 }
 FIELDS = [field for fields in GROUPS.values() for field in fields]

@@ -441,6 +441,12 @@ def test_the_settings_form(tmp_path):
     assert not any(secret in page for secret in ("AbC-token", "ghp_secret", "sk-saved", PASSWORD))
 
 
+def test_settings_have_a_name_and_show_their_variable(tmp_path):
+    page = logged_in(tmp_path, env=environment(tmp_path)).get("/settings").text
+    assert '<label for="llm_num_ctx">Context Size</label>' in page and "<code>CTLDR_LLM_NUM_CTX</code>" in page
+    assert '<label for="github_token">Access Token</label>' in page and "<code>GITHUB_TOKEN</code>" in page
+
+
 def test_saving_settings(tmp_path):
     env = environment(tmp_path)
     c = logged_in(tmp_path, env=env)
@@ -577,6 +583,15 @@ def test_fixing_an_image(tmp_path):
     page = c.get(f"/containers/{APP}")
     assert 'name="repo" value="" placeholder="someone/app"' in page.text  # what the guess would be
     assert "Running in app (<code>ghcr.io/someone/app:latest</code>)." in page.text
+    assert re.findall(r"<label for=\"\w+\">([^<]+)</label>", page.text) == [
+        "Repo",
+        "Version",
+        "Tag Prefix",
+        "Notes URL",
+        "Changelog",
+        "Commits",
+        "Newer Tags",
+    ]
     assert '<button name="container" value="app">app</button>' in page.text  # for a test summary
     token = csrf(page)
     form = {"csrf": token, "repo": "someone/app-server", "version": "env:APP_VERSION", "commits": ""}

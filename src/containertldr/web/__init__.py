@@ -33,7 +33,7 @@ from ..resolve import GUESSES, Upstream, image_key, load_mappings, resolve
 from ..state import Entry, State, state_key, tag_key
 from ..versions import read_version
 from .auth import RequireLogin, page_context, posted, same_password, sent_token, session_key
-from .fixes import FIELDS, LABEL_NAMES, SWITCHES, defaults, fix_from, fix_problems, overridden
+from .fixes import FIELDS, SWITCHES, TITLES, defaults, fix_from, fix_problems, overridden
 from .hooks import SENDERS, Ask, Hooks
 from .jobs import Jobs, secrets_of, try_docker, try_github, try_llm, try_notify, try_summary
 from .markdown import markdown
@@ -197,7 +197,7 @@ def create_app(
             "fix": fix,
             "fields": FIELDS,
             "switches": SWITCHES,
-            "label_names": LABEL_NAMES,
+            "titles": TITLES,
             "defaults": defaults(image, groups, mappings),
             "overridden": overridden(groups),
         }

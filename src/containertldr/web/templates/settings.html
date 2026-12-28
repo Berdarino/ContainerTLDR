@@ -29,7 +29,8 @@ changed there. An empty field means the default. Changes apply from the next che
     {% set f = row.field %}
     <tr>
       <td>
-        <label for="{{ f.name }}"><code>{{ f.variables[0] }}</code></label>
+        <label for="{{ f.name }}">{{ f.title }}</label>
+        <div class="key"><code>{{ f.variables[0] }}</code></div>
         {% if f.help %}<div class="muted">{{ f.help }}</div>{% endif %}
       </td>
       <td>

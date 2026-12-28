@@ -126,7 +126,6 @@ code {
 }
 
 h2 code,
-label code,
 dd code,
 .image code {
   background: none;
@@ -692,8 +691,16 @@ table {
   width: 45%;
 }
 
-.settings label code {
+.settings label {
   font-weight: 600;
+}
+
+/* The environment variable that sets the same thing */
+.settings .key code {
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .settings .muted,
@@ -708,6 +715,7 @@ table {
 }
 
 .settings label.muted {
+  font-weight: 400;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

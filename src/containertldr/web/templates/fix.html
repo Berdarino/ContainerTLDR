@@ -29,7 +29,7 @@ would do anyway, shown greyed out.</p>
     {% for name, help in fields.items() %}
     <tr>
       <td>
-        <label for="{{ name }}"><code>{{ label_names[name] }}</code></label>
+        <label for="{{ name }}">{{ titles[name] }}</label>
         <div class="muted">{{ help }}</div>
       </td>
       <td>

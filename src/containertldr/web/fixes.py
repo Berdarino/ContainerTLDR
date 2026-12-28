@@ -15,7 +15,15 @@ FIELDS = {
     "newer_tags": "Also report newer versions under another tag, like postgres:19 while postgres:18 runs",
 }
 SWITCHES = ("commits", "newer_tags")  # true or false
-LABEL_NAMES = {field: LABEL_PREFIX + label for label, field in LABELS.items()}
+TITLES = {
+    "repo": "Repo",
+    "version": "Version",
+    "tag_prefix": "Tag Prefix",
+    "notes_url": "Notes URL",
+    "changelog": "Changelog",
+    "commits": "Commits",
+    "newer_tags": "Newer Tags",
+}
 
 
 def fix_from(form: FormData) -> dict[str, str]:
