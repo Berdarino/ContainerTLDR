@@ -106,8 +106,8 @@ def test_summaries_are_shown_as_text(tmp_path):
     summary = '**Highlights:** <script>alert("from the release notes")</script>\n- <img src=x onerror=alert(1)>'
     write_state(tmp_path, ("ghcr.io/someone/app:latest", "2026-10-20T04:31:00+00:00", sent("⬆️ app: 1 → 2", summary)))
     page = client(tmp_path).get("/").text
-    assert "<script>" not in page and "<img" not in page
-    assert "<strong>Highlights:</strong> &lt;script&gt;" in page
+    assert "<script>" not in page and page.count("<img") == 1  # the logo
+    assert "<strong>Highlights:</strong> &lt;script&gt;" in page and "&lt;img src=x" in page
 
 
 def test_relative_times():
@@ -200,6 +200,24 @@ def test_stylesheet(tmp_path):
     response = client(tmp_path).get("/static/style.css")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/css")
+
+
+def test_pages_link_static_files_by_content(tmp_path):
+    c = client(tmp_path)
+    links = set(re.findall(r'(?:href|src)="(/static/[^"]+)"', c.get("/").text))
+    assert links == {web._static("style.css"), web._static("logo.png")}
+    assert all(c.get(link).status_code == 200 for link in links)
+
+
+def test_a_changed_static_file_gets_a_new_address(tmp_path, monkeypatch):
+    (tmp_path / "static").mkdir()
+    monkeypatch.setattr(web, "HERE", tmp_path)
+    css = tmp_path / "static" / "style.css"
+    css.write_text("nav { color: red }")
+    before = web._static("style.css")
+    assert web._static("style.css") == before
+    css.write_text("nav { color: blue }")
+    assert web._static("style.css") != before
 
 
 def test_health_for_uptime_monitors(tmp_path):

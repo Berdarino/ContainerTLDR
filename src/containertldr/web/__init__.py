@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import os
@@ -87,6 +88,7 @@ def create_app(
     templates.env.filters["markdown"] = markdown
     templates.env.filters["verdict"] = verdict_of
     templates.env.globals["version"] = version("containertldr")
+    templates.env.globals["static"] = _static
     mappings = load_mappings()
     clients: dict[str, Docker] = {}  # by Docker host, so a client is kept until the host is changed
 
@@ -310,6 +312,13 @@ def _relative(iso: str, now: datetime | None = None) -> str:
         amount, unit = round(minutes / (24 * 60)), "day"
     span = f"{amount} {unit}{'' if amount == 1 else 's'}"
     return f"in {span}" if seconds > 0 else f"{span} ago"
+
+
+def _static(name: str) -> str:
+    """The address of a static file, which changes when the file does. Browsers keep these files for days, and after an
+    upgrade they would show the new pages with the old stylesheet."""
+    digest = hashlib.sha256((HERE / "static" / name).read_bytes()).hexdigest()
+    return f"/static/{name}?v={digest[:8]}"
 
 
 def _read_json(path: Path) -> dict | None:

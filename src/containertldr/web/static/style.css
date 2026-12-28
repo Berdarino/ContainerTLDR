@@ -220,8 +220,7 @@ ul.errors {
   text-decoration: none;
 }
 
-.brand svg {
-  color: var(--accent);
+.brand img {
   flex: none;
 }
 
@@ -774,6 +773,10 @@ table {
 @media (max-width: 40rem) {
   .top {
     position: static;
+  }
+
+  .top .wrap {
+    padding-top: 0.6rem;
   }
 
   nav {
